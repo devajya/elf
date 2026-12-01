@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+node_modules/
+web/test-results/
+web/playwright-report/
+src/elf/static/

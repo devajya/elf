@@ -301,6 +301,8 @@ button:disabled {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(320px, 42%) 1fr;
+  /* One row with the height of the page. With "auto", long output makes the row grow. */
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .puzzle {
@@ -358,6 +360,8 @@ button:disabled {
 
 .work {
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: rgba(8, 16, 31, 0.9);
@@ -453,7 +457,7 @@ button:disabled {
 
 /* Output panel */
 .output-panel {
-  height: 36%;
+  flex: 0 0 36%;
   min-height: 150px;
   display: flex;
   flex-direction: column;
@@ -462,11 +466,18 @@ button:disabled {
 }
 
 .output-bar {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
   border-bottom: 1px solid #16243f;
+}
+
+.output-bar > button,
+.submit-box button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .run {
@@ -505,6 +516,7 @@ button:disabled {
 }
 
 .result {
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -534,6 +546,7 @@ button:disabled {
 
 .output-log {
   flex: 1;
+  min-height: 0;
   margin: 0;
   overflow: auto;
   padding: 8px 14px;
@@ -639,6 +652,7 @@ button:disabled {
 /* Submit */
 .submit-box {
   position: relative;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;

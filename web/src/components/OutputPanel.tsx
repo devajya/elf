@@ -10,7 +10,7 @@ function formatSeconds(s: number): string {
 export function ResultLine({ result }: { result: RunResult & { part: number } }) {
   if (result.error)
     return (
-      <span className="result bad" data-testid="run-result">
+      <span className="result bad" data-testid="run-result" title={result.error}>
         ✗ {result.error}
       </span>
     );
@@ -34,13 +34,20 @@ export function ResultLine({ result }: { result: RunResult & { part: number } })
 
 export default function OutputLog({ chunks, truncated }: { chunks: Chunk[]; truncated: boolean }) {
   const ref = useRef<HTMLPreElement>(null);
-  // Follow the end of the output, unless the user scrolled up.
+  // Follow the end of the output (for example, a traceback), unless the user scrolled up.
+  // Measure on scroll, before new output arrives: a large chunk is far from the end after render.
+  const follow = useRef(true);
   useEffect(() => {
     const el = ref.current;
-    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 80) el.scrollTop = el.scrollHeight;
+    if (chunks.length === 0) follow.current = true; // a new run
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
   }, [chunks]);
+  const onScroll = () => {
+    const el = ref.current!;
+    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  };
   return (
-    <pre className="output-log" ref={ref} data-testid="output-log">
+    <pre className="output-log" ref={ref} data-testid="output-log" onScroll={onScroll}>
       {chunks.length === 0 && <span className="muted">Press Run (Ctrl+') to run your code on your input. Ctrl+Enter submits the answer.</span>}
       {chunks.map((c, i) => (
         <span key={i} className={c.stream}>

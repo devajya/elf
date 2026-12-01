@@ -141,3 +141,17 @@ test("Ctrl+' runs and Ctrl+Enter submits", async ({ page, request }) => {
   // Monaco did not also insert a line
   expect((await (await request.get("/api/days/1/solution")).json()).code).toBe(before);
 });
+
+test("long output stays inside the panel and the log follows the end", async ({ page, request }) => {
+  await request.put("/api/days/3/solution", {
+    data: { code: 'def part1(data):\n    print("\\n".join(str(1000 + i) for i in range(2000)))\n    return 1 / 0\n' },
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/#/day/3/1");
+  await page.getByRole("button", { name: /Run part 1/ }).click();
+  await expect(page.getByTestId("run-result")).toContainText("ZeroDivisionError");
+  const panel = (await page.locator(".output-panel").boundingBox())!;
+  expect(panel.y + panel.height).toBeLessThanOrEqual(721);
+  await expect(page.getByRole("button", { name: "★ Submit" })).toBeInViewport();
+  await expect(page.getByTestId("output-log").getByText("ZeroDivisionError: division by zero")).toBeInViewport();
+});

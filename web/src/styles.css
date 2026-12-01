@@ -1,0 +1,202 @@
+:root {
+  --night: #0b1426;
+  --night-2: #12203a;
+  --night-3: #1a2c4d;
+  --snow: #f3f6fb;
+  --muted: #8fa3c4;
+  --holly: #e2404f;
+  --pine: #2f9e6b;
+  --gold: #f2c14e;
+  --ice: #8fd3ff;
+  --radius: 10px;
+  --serif: "Georgia", "Times New Roman", serif;
+  --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: radial-gradient(ellipse at top, var(--night-3), var(--night) 60%);
+  color: var(--snow);
+  font: 15px/1.55 system-ui, sans-serif;
+}
+
+a {
+  color: var(--ice);
+}
+
+.center {
+  text-align: center;
+  margin-top: 30vh;
+  color: var(--muted);
+}
+
+.error {
+  color: var(--holly);
+}
+
+.snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* String of lights */
+.lights {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  display: flex;
+  justify-content: space-around;
+  z-index: 5;
+  pointer-events: none;
+  border-top: 2px solid #23324d;
+}
+
+.bulb {
+  width: 8px;
+  height: 12px;
+  margin-top: 2px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  animation: twinkle 2s ease-in-out infinite;
+}
+
+.bulb.red { background: var(--holly); box-shadow: 0 2px 10px var(--holly); }
+.bulb.gold { background: var(--gold); box-shadow: 0 2px 10px var(--gold); }
+.bulb.green { background: var(--pine); box-shadow: 0 2px 10px var(--pine); }
+.bulb.blue { background: var(--ice); box-shadow: 0 2px 10px var(--ice); }
+
+@keyframes twinkle {
+  50% { opacity: 0.35; box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb { animation: none; }
+}
+
+/* Calendar */
+.calendar-page {
+  position: relative;
+  z-index: 1;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 56px 24px;
+}
+
+.title {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.title h1 {
+  font: italic 600 2.6rem var(--serif);
+  margin: 0;
+  color: var(--snow);
+  text-shadow: 0 0 18px rgba(143, 211, 255, 0.35);
+}
+
+.title .year {
+  color: var(--gold);
+}
+
+.subtitle {
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), 1fr);
+  gap: 18px;
+}
+
+@media (max-width: 640px) {
+  .calendar { grid-template-columns: repeat(3, 1fr); }
+}
+
+.tile {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--snow);
+  overflow: hidden;
+  background: linear-gradient(160deg, #b8303d, #7d1a26);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.tile:nth-child(3n + 2) { background: linear-gradient(160deg, #23855a, #13513a); }
+.tile:nth-child(3n) { background: linear-gradient(160deg, #2b4f86, #182f55); }
+
+/* Ribbon: a gold cross on each gift */
+.tile .ribbon::before,
+.tile .ribbon::after {
+  content: "";
+  position: absolute;
+  background: linear-gradient(90deg, #d9a632, var(--gold), #d9a632);
+  opacity: 0.85;
+}
+.tile .ribbon::before { left: calc(50% - 7px); top: 0; bottom: 0; width: 14px; }
+.tile .ribbon::after { top: calc(50% - 7px); left: 0; right: 0; height: 14px; }
+
+.tile .num,
+.tile .stars,
+.tile .countdown {
+  position: relative;
+  z-index: 1;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(11, 20, 38, 0.75);
+}
+
+.tile .num {
+  font: 700 2rem var(--serif);
+}
+
+.tile.open:hover {
+  transform: translateY(-4px) rotate(-1deg);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+.tile.today {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.tile.locked {
+  filter: grayscale(0.85) brightness(0.55);
+  cursor: default;
+}
+
+.tile .countdown {
+  font: 0.85rem var(--mono);
+  color: var(--muted);
+}
+
+.star {
+  color: #4a5a78;
+}
+
+.star.on {
+  color: var(--gold);
+  text-shadow: 0 0 8px rgba(242, 193, 78, 0.8);
+}

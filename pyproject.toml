@@ -1,0 +1,35 @@
+[project]
+name = "elf"
+version = "0.1.0"
+description = "A local, Christmas-themed workspace for Advent of Code"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "advent-of-code-data>=2.2",
+    "aocd-example-parser>=2025.12",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "typer>=0.15",
+    "tomli-w>=1.1",
+]
+
+[project.scripts]
+elf = "elf.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "httpx>=0.28",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/elf"]
+# The built front end is in .gitignore, but it must go into the wheel.
+artifacts = ["src/elf/static/**"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

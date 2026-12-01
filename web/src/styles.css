@@ -125,7 +125,7 @@ a {
 }
 
 @media (max-width: 640px) {
-  .calendar { grid-template-columns: repeat(min(var(--cols, 4), 3), minmax(0, 160px)); }
+  .calendar { grid-template-columns: repeat(auto-fit, minmax(96px, 140px)); }
 }
 
 .tile {

@@ -5,11 +5,13 @@ import { useSolution, type SaveStatus } from "../useSolution";
 import InputView from "./InputView";
 import OutputLog, { ResultLine } from "./OutputPanel";
 import { useRun } from "../useRun";
+import { useTests } from "../useTests";
+import TestsPanel from "./TestsPanel";
 
 // Monaco is large. Load it only on the day page.
 const CodeEditor = lazy(() => import("./CodeEditor"));
 
-type Tab = "code" | "input";
+type Tab = "code" | "tests" | "input";
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   loading: "loading…",
@@ -29,11 +31,18 @@ export default function WorkPane({ day, part, data }: Props) {
   const [tab, setTab] = useState<Tab>("code");
   const solution = useSolution(day);
   const run = useRun();
+  const tests = useTests(day);
 
   const startRun = async () => {
     if (run.running) return;
     await solution.flush();
     run.start(day, part, "input");
+  };
+
+  const startTests = async () => {
+    if (run.running) return;
+    await Promise.all([solution.flush(), tests.flush()]);
+    run.start(day, part, "tests");
   };
   const part2Open = data.articles.length > 1;
 
@@ -58,6 +67,9 @@ export default function WorkPane({ day, part, data }: Props) {
         <button role="tab" aria-selected={tab === "code"} className={`tab ${tab === "code" ? "active" : ""}`} onClick={() => setTab("code")}>
           solution.py <span className={`save-status ${solution.status}`}>{STATUS_TEXT[solution.status]}</span>
         </button>
+        <button role="tab" aria-selected={tab === "tests"} className={`tab ${tab === "tests" ? "active" : ""}`} onClick={() => setTab("tests")}>
+          tests
+        </button>
         <button role="tab" aria-selected={tab === "input"} className={`tab ${tab === "input" ? "active" : ""}`} onClick={() => setTab("input")}>
           input.txt
         </button>
@@ -69,6 +81,9 @@ export default function WorkPane({ day, part, data }: Props) {
               <CodeEditor value={solution.initial} onChange={solution.change} onSave={solution.flush} onRun={startRun} />
             </Suspense>
           )}
+        </div>
+        <div className="tab-panel scroll" hidden={tab !== "tests"}>
+          <TestsPanel part={part} state={tests} outcomes={run.tests} running={run.running} onRun={startTests} />
         </div>
         <div className="tab-panel" hidden={tab !== "input"}>
           {tab === "input" && <InputView day={day} />}

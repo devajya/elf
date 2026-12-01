@@ -40,6 +40,8 @@ class SubmitResult:
 
 @dataclass
 class TestCase:
+    __test__ = False  # not a pytest class
+
     part: int
     input: str
     expected: str

@@ -543,3 +543,94 @@ button:disabled {
 
 .output-log .stderr { color: #ff8a95; }
 .output-log .info { color: var(--ice); }
+
+/* Tests */
+.tab-panel.scroll {
+  overflow-y: auto;
+}
+
+.small-text {
+  font-size: 0.8rem;
+}
+
+.tests-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(8, 16, 31, 0.96);
+  border-bottom: 1px solid #16243f;
+}
+
+.tests-list {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.test-card {
+  border: 1px solid #22345a;
+  border-left: 4px solid #33466b;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #0b1528;
+}
+
+.test-card.pass { border-left-color: var(--pine); }
+.test-card.fail { border-left-color: var(--holly); }
+
+.test-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.test-name {
+  font: italic 600 0.95rem var(--serif);
+}
+
+.badge {
+  font: 0.8rem var(--mono);
+  padding: 1px 8px;
+  border-radius: 10px;
+}
+
+.badge.pass { background: #2f9e6b33; color: var(--pine); }
+.badge.fail { background: #e2404f33; color: #ff8a95; }
+
+.test-input,
+.test-expected input {
+  width: 100%;
+  font: 0.85rem/1.4 var(--mono);
+  color: var(--snow);
+  background: #070d1a;
+  border: 1px solid #22345a;
+  border-radius: 6px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+.test-input:focus,
+.test-expected input:focus {
+  outline: 1px solid var(--ice);
+}
+
+.test-expected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.test-expected input {
+  flex: 1;
+}

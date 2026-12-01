@@ -64,7 +64,10 @@ export function useRun() {
       if (e.type === "start") info(`❄ running ${e.label}\n`);
       else if (e.type === "output") setChunks((c) => append(c, e.stream, e.data));
       else if (e.type === "result") setResult({ ...e, part });
-      else if (e.type === "test") setTests((t) => [...(t ?? []), e as TestOutcome]);
+      else if (e.type === "test") {
+        setTests((t) => [...(t ?? []), e as TestOutcome]);
+        info(e.passed ? `✓ test ${e.index} passed\n` : `✗ test ${e.index}: expected ${e.expected}, got ${e.error ?? e.actual}\n`);
+      } else if (e.type === "tests_done") info(`${e.passed === e.total ? "★" : "✗"} ${e.passed} of ${e.total} tests passed\n`);
       else if (e.type === "error") info(`✗ ${e.detail}\n`);
       else if (e.type === "done") {
         if (e.stopped) info("■ stopped\n");

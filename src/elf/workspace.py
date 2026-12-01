@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import os
 import tempfile
+import tomllib
 from pathlib import Path
+
+import tomli_w
+
+from .adapters.puzzle import TestCase
+
+TESTS_HEADER = "# Test cases for this day. elf compares the answer with `expected` as text.\n\n"
 
 TEMPLATE = '''"""Advent of Code {year}, day {day}."""
 
@@ -64,3 +71,14 @@ class Workspace:
 
     def write_solution(self, day: int, code: str) -> None:
         atomic_write(self.solution_path(day), code)
+
+    def read_tests(self, day: int) -> list[TestCase]:
+        path = self.tests_path(day)
+        if not path.exists():
+            return []
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+        return [TestCase(int(t["part"]), str(t["input"]), str(t["expected"])) for t in raw.get("test", [])]
+
+    def write_tests(self, day: int, tests: list[TestCase]) -> None:
+        doc = {"test": [{"part": t.part, "expected": t.expected, "input": t.input} for t in tests]}
+        atomic_write(self.tests_path(day), TESTS_HEADER + tomli_w.dumps(doc, multiline_strings=True))

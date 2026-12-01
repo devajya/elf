@@ -70,3 +70,22 @@ test("stop ends a long run", async ({ page, request }) => {
   await expect(page.getByTestId("output-log")).toContainText("stopped");
   await expect(page.getByRole("button", { name: /Run part 1/ })).toBeVisible();
 });
+
+test("import examples, then run the tests", async ({ page, request }) => {
+  await request.put("/api/days/1/solution", { data: { code: SUM_SOLUTION } });
+  await page.goto("/#/day/1");
+  await page.getByRole("tab", { name: "tests" }).click();
+  await page.getByRole("button", { name: "Import examples" }).click();
+  await expect(page.getByTestId("test-card")).toHaveCount(1); // the part 2 example is on the part 2 tab
+  await page.getByRole("button", { name: "+ Add test" }).click();
+  const second = page.getByTestId("test-card").nth(1);
+  await second.locator("textarea").fill("10\n20");
+  await second.locator("input").fill("31"); // wrong on purpose
+  await page.getByRole("button", { name: /Run 2 tests/ }).click();
+  await expect(page.getByTestId("test-card").first()).toHaveClass(/pass/);
+  await expect(second).toHaveClass(/fail/);
+  await expect(second).toContainText("got 30");
+  await expect(page.getByTestId("output-log")).toContainText("1 of 2 tests passed");
+  const saved = await (await request.get("/api/days/1/tests")).json();
+  expect(saved.tests).toHaveLength(3);
+});

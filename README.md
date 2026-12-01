@@ -35,6 +35,7 @@ Then store your AoC session cookie:
 | `elf next` | Open the first part that is not solved on the latest open day. |
 | `elf day 5` | Open day 5. |
 | `elf login` | Store your AoC session cookie. |
+| `elf demo` | Try elf with an offline demo puzzle. It uses its own folder and port, and never pushes. |
 
 If elf is already active, these commands only open the browser.
 Add `--no-open` to start the server without the browser.
@@ -43,7 +44,7 @@ In the editor, `Ctrl+Enter` runs the code and `Ctrl+S` saves it.
 
 ## Solutions folder and GitHub sync
 
-elf writes each day to `<workspace>/<year>/dayNN/solution.py`. A solution has two functions:
+elf writes each day to `~/advent-of-code-<year>/dayNN/solution.py`. A solution has two functions:
 
 ```python
 def part1(data: str):
@@ -58,8 +59,8 @@ def part2(data: str):
 The workspace is a git repository. elf makes it the first time it starts. To push to GitHub, add a remote one time:
 
 ```sh
-cd ~/aoc-solutions
-gh repo create advent-of-code --private --source . --remote origin
+cd ~/advent-of-code-2026
+gh repo create advent-of-code-2026 --public --source . --remote origin
 ```
 
 Without a remote, elf only commits.
@@ -68,12 +69,11 @@ Without a remote, elf only commits.
 
 ## Config
 
-The config file is `~/.config/elf/config.toml`. All keys are optional.
+The config file is `~/.config/elf/config.toml`. You do not need it. All keys are optional.
 
 ```toml
 year = 2026                 # default: this year in December, else last year
-days = 12                   # AoC 2025 had 12 days
-workspace = "~/aoc-solutions"
+workspace = "~/advent-of-code-2026"
 port = 8125
 python = "python3"          # the Python that runs your solutions
 timeout = 60.0              # seconds before a run stops
@@ -84,6 +84,8 @@ timeout = 60.0              # seconds before a run stops
 elf uses [aocd](https://github.com/wimglenn/advent-of-code-data) for all traffic to adventofcode.com. elf obeys these rules:
 
 - No request for a day before it unlocks.
+- After a day unlocks, one public request checks if AoC posted it. If a day is not posted one hour after its unlock, the event is complete and elf stops checking. So the number of days is not in the config.
+- The User-Agent header names elf (`github.com/devajya/elf`), as AoC asks.
 - Each input is fetched one time. aocd keeps it in `~/.config/aocd`.
 - The puzzle page is fetched one time for each state (not solved, part 1 solved, both solved).
 - "Check AoC" (for answers that you submitted on the site) is possible one time each 60 seconds for each day.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dayHash, parseHash } from "./route";
 import { formatCountdown } from "./time";
 import { absoluteAocUrl } from "./puzzleHtml";
+import { columns } from "./components/Calendar";
 
 describe("parseHash", () => {
   it("gives the calendar for empty or unknown hashes", () => {
@@ -32,5 +33,11 @@ describe("absoluteAocUrl", () => {
     expect(absoluteAocUrl("/2026/day/1/input")).toBe("https://adventofcode.com/2026/day/1/input");
     expect(absoluteAocUrl("https://example.com/x")).toBe("https://example.com/x");
     expect(absoluteAocUrl("#part2")).toBe("#part2");
+  });
+});
+
+describe("columns", () => {
+  it("grows the calendar grid with the number of days", () => {
+    expect([1, 2, 4, 5, 9, 10, 13, 16, 17, 25].map(columns)).toEqual([1, 2, 2, 3, 3, 4, 4, 4, 5, 5]);
   });
 });

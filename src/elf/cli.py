@@ -8,6 +8,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -46,13 +47,27 @@ def _open_when_ready(cfg: Config, launcher: Launcher, url: str) -> None:
         time.sleep(0.1)
 
 
+def is_demo() -> bool:
+    # Offline demo puzzle. `elf demo` and the browser tests use it.
+    return bool(os.environ.get("ELF_DEMO"))
+
+
+def make_probe():
+    if is_demo():
+        from .adapters.fake import FakeProbe
+
+        return FakeProbe()
+    from .adapters.aocd_source import AocdProbe
+
+    return AocdProbe()
+
+
 def build_app(cfg: Config):
     from .adapters.puzzle import PuzzleSource
     from .server import Services, create_app
 
     source: PuzzleSource
-    if os.environ.get("ELF_DEMO"):
-        # Offline demo puzzle. The browser tests use it.
+    if is_demo():
         from .adapters.fake import FakeSource
 
         source = FakeSource()
@@ -60,7 +75,7 @@ def build_app(cfg: Config):
         from .adapters.aocd_source import AocdSource
 
         source = AocdSource(cfg.year)
-    return create_app(Services(config=cfg, source=source, clock=clock))
+    return create_app(Services(config=cfg, source=source, probe=make_probe(), clock=clock))
 
 
 def clock() -> datetime:
@@ -70,9 +85,16 @@ def clock() -> datetime:
     return now_utc()
 
 
+def known_days(cfg: Config) -> int:
+    """Posted days. This can send the daily check request (one time for each new day)."""
+    from .server import make_event
+
+    return make_event(cfg, make_probe(), clock).known()
+
+
 def local_solved_parts(cfg: Config):
     """Read solved parts from the aocd cache. This sends no request."""
-    if os.environ.get("ELF_DEMO"):
+    if is_demo():
         return lambda day: set()
     from .adapters.aocd_source import AocdSource
 
@@ -125,6 +147,9 @@ def login(
         from aocd.exceptions import DeadTokenError
         from aocd.models import User
 
+        from .adapters.aocd_source import set_user_agent
+
+        set_user_agent()
         try:
             owner = User(token).id  # one request to /settings; aocd caches the result
         except DeadTokenError:
@@ -137,9 +162,9 @@ def login(
 
 @app.command("next")
 def next_part(no_open: NoOpen = False) -> None:
-    """Open the first part that is not solved on the latest open day."""
+    """Open the first part that is not solved on the latest day."""
     cfg = load_config()
-    serve(cfg, next_path(cfg.year, cfg.days, clock(), local_solved_parts(cfg)), no_open)
+    serve(cfg, next_path(known_days(cfg), local_solved_parts(cfg)), no_open)
 
 
 @app.command()
@@ -148,9 +173,18 @@ def day(number: Annotated[int, typer.Argument(min=1, max=25, help="The day to op
     serve(load_config(), f"day/{number}", no_open)
 
 
+@app.command()
+def demo(no_open: NoOpen = False) -> None:
+    """Try elf with an offline demo puzzle. It uses its own folder and port, and never pushes."""
+    os.environ["ELF_DEMO"] = "1"
+    cfg = load_config()
+    cfg = replace(cfg, workspace=Path(f"~/.cache/elf/demo-{cfg.year}").expanduser(), port=cfg.port + 1)
+    serve(cfg, today_path(known_days(cfg)), no_open)
+
+
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context, no_open: NoOpen = False) -> None:
     """Start elf and open today's day."""
     if ctx.invoked_subcommand is None:
         cfg = load_config()
-        serve(cfg, today_path(cfg.year, cfg.days, clock()), no_open)
+        serve(cfg, today_path(known_days(cfg)), no_open)

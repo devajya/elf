@@ -20,8 +20,9 @@ from pydantic import BaseModel, Field
 from .adapters.puzzle import Locked, PolicySource, PuzzlePage, PuzzleSource, SourceError, TestCase
 from .adapters.runner import Emit, PythonRunner, Runner
 from .adapters.sync import GitSync, SolutionSync
-from .calendar import is_unlocked, latest_open_day, now_utc, unlock_time
+from .calendar import is_unlocked, now_utc, unlock_time
 from .config import Config
+from .event import DayProbe, EventDays
 from .security import LocalOnlyMiddleware, local_hosts
 from .workspace import Workspace
 
@@ -55,9 +56,14 @@ def tests_json(tests: list[TestCase]) -> dict:
 class Services:
     config: Config
     source: PuzzleSource
+    probe: DayProbe
     clock: Callable[[], datetime] = field(default=now_utc)
     runner: Runner | None = None  # None: PythonRunner from the config
     sync: SolutionSync | None = None  # None: GitSync in the workspace
+
+
+def make_event(cfg: Config, probe: DayProbe, clock: Callable[[], datetime]) -> EventDays:
+    return EventDays(cfg.year, probe, Workspace(cfg.workspace, cfg.year).state_dir / "days.json", clock)
 
 
 def page_json(day: int, page: PuzzlePage, year: int) -> dict:
@@ -73,9 +79,10 @@ def page_json(day: int, page: PuzzlePage, year: int) -> dict:
 
 def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
     cfg = services.config
-    source = PolicySource(services.source, cfg.year, cfg.days, lambda: services.clock())
     workspace = Workspace(cfg.workspace, cfg.year)
     workspace.prepare()
+    event = make_event(cfg, services.probe, lambda: services.clock())
+    source = PolicySource(services.source, event.is_open)
     runner = services.runner or PythonRunner(cfg.python, cfg.timeout)
     sync = services.sync or GitSync(cfg.workspace)
     sync.prepare()
@@ -99,20 +106,24 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
 
     @app.get("/api/calendar")
     def calendar() -> dict:
-        now = services.clock()
+        """The posted days, then the next day if the event can still have one."""
+        known = event.known()
         days = []
-        for day in range(1, cfg.days + 1):
-            open_ = is_unlocked(cfg.year, day, now)
-            stars = len(source.solved_parts(day)) if open_ else 0
+        for day in range(1, known + 1):
+            stars = len(source.solved_parts(day))
             days.append(
                 {
                     "day": day,
-                    "state": "solved" if stars == 2 else "open" if open_ else "locked",
+                    "state": "solved" if stars == 2 else "open",
                     "stars": stars,
                     "unlocks_at": unlock_time(cfg.year, day).isoformat(),
                 }
             )
-        return {"year": cfg.year, "today": latest_open_day(cfg.year, cfg.days, now), "days": days}
+        if (nxt := event.next_day()) is not None:
+            # "pending": unlocked, but elf has not confirmed that the day is posted.
+            state = "pending" if is_unlocked(cfg.year, nxt, services.clock()) else "locked"
+            days.append({"day": nxt, "state": state, "stars": 0, "unlocks_at": unlock_time(cfg.year, nxt).isoformat()})
+        return {"year": cfg.year, "today": known or None, "complete": nxt is None, "days": days}
 
     @app.get("/api/days/{day}")
     def get_day(day: int) -> dict:
@@ -148,7 +159,7 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
         }
 
     def check_open(day: int) -> None:
-        if not 1 <= day <= cfg.days or not is_unlocked(cfg.year, day, services.clock()):
+        if not event.is_open(day):
             raise Locked(f"day {day} is not unlocked yet")
 
     @app.get("/api/days/{day}/solution")
@@ -210,7 +221,7 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
             day, part = int(msg["day"]), int(msg["part"])
             if part not in (1, 2):
                 raise SourceError("part must be 1 or 2")
-            check_open(day)
+            await run_in_threadpool(check_open, day)  # can send the daily check request
             workspace.read_solution(day)  # makes the file from the template if necessary
             if msg.get("mode") == "tests":
                 passed, total = await run_tests(day, part, emit, ws.send_json)

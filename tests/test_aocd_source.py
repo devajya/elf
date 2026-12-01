@@ -119,3 +119,38 @@ def test_no_token_means_not_logged_in(aoc, monkeypatch):
         src.page(1)
     assert src.solved_parts(1) == set()
     assert aoc.gets == []
+
+
+def test_user_agent_names_elf():
+    import aocd.utils
+
+    from elf.adapters.aocd_source import set_user_agent
+
+    set_user_agent()
+    ua = aocd.utils.http.pool_manager.headers["User-Agent"]
+    assert ua.startswith("github.com/devajya/elf v") and "advent-of-code-data" in ua
+    assert "@" not in ua  # no email address
+
+
+def test_probe_reads_the_status_and_caches_the_page(tmp_path, monkeypatch):
+    import aocd.utils
+
+    from elf.adapters.aocd_source import AocdProbe
+
+    calls = []
+
+    class Http:
+        pool_manager = aocd.utils.http.pool_manager
+
+        def get(self, url, token=None, redirect=True):
+            calls.append((url, token))
+            return Resp(200, page_html(0).encode()) if url.endswith("/1") else Resp(404, b"not yet")
+
+    monkeypatch.setattr(aocd.utils, "http", Http())
+    monkeypatch.setattr(aocd.models, "AOCD_DATA_DIR", tmp_path)
+    probe = AocdProbe()
+    assert probe.is_posted(2026, 1) is True
+    assert probe.is_posted(2026, 2) is False
+    assert calls == [("https://adventofcode.com/2026/day/1", None), ("https://adventofcode.com/2026/day/2", None)]
+    # The page is in the aocd cache, so the first page view sends no request.
+    assert "Test Day" in (tmp_path / "prose" / "2026_01_prose.0.html").read_text()

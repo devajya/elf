@@ -26,7 +26,7 @@ def test_commit_without_remote(ws):
     assert result.committed and not result.pushed and "no remote" in result.message
     files = git(ws.root, "show", "--name-only", "--format=%s", "HEAD").split()
     assert files[:5] == ["solve", "2026", "day", "01", "part"]
-    assert "2026/day01/solution.py" in files
+    assert "day01/solution.py" in files
     assert not any(f.endswith(("input.txt", "tests.toml")) for f in files)
 
 

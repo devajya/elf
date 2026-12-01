@@ -4,7 +4,10 @@ import pytest
 
 from elf.adapters.fake import FakeSource, demo_answers
 from elf.adapters.puzzle import Busy, Locked, PolicySource, SourceError, TooSoon
-from tests.conftest import NOW
+
+
+def OPEN(day: int) -> bool:
+    return 1 <= day <= 3
 
 
 class Clock:
@@ -22,7 +25,7 @@ def mono() -> Clock:
 
 @pytest.fixture
 def policy(source: FakeSource, mono: Clock) -> PolicySource:
-    return PolicySource(source, 2026, 12, lambda: NOW, monotonic=mono)
+    return PolicySource(source, OPEN, monotonic=mono)
 
 
 def test_locked_and_unknown_days_send_no_request(policy, source):
@@ -69,7 +72,7 @@ def test_only_one_submit_at_a_time(source, mono):
             gate.wait(5)
             return super().submit(day, part, answer)
 
-    policy = PolicySource(Slow(), 2026, 12, lambda: NOW, monotonic=mono)
+    policy = PolicySource(Slow(), OPEN, monotonic=mono)
     t = threading.Thread(target=policy.submit, args=(1, 1, "1"))
     t.start()
     entered.wait(5)

@@ -18,17 +18,52 @@ import logging
 import os
 import threading
 
+from importlib.metadata import version
+
 import aocd.models
+import aocd.utils
 import urllib3
 from aocd.exceptions import AocdError, DeadTokenError, PuzzleLockedError
 from aocd.examples import Page
 from aocd.models import Puzzle, _load_example_parser, default_user
 
+from .. import REPO_URL, __version__
 from .puzzle import Locked, NotLoggedIn, PuzzlePage, SourceError, SubmitResult, TestCase, parse_puzzle_html
 
 log = logging.getLogger(__name__)
 
 LOGIN_HINT = "run `elf login` in a terminal"
+
+
+def set_user_agent() -> None:
+    """AoC asks automated tools to identify themselves in the User-Agent header."""
+    ua = f"{REPO_URL} v{__version__} (via advent-of-code-data v{version('advent-of-code-data')})"
+    aocd.utils.http.pool_manager.headers["User-Agent"] = ua
+
+
+class AocdProbe:
+    """DayProbe for adventofcode.com. One GET of the public puzzle page, without the cookie."""
+
+    def is_posted(self, year: int, day: int) -> bool | None:
+        set_user_agent()
+        url = f"https://adventofcode.com/{year}/day/{day}"
+        try:
+            resp = aocd.utils.http.get(url, token=None, redirect=False)
+        except urllib3.exceptions.HTTPError as err:
+            log.warning("cannot check %s: %s", url, err)
+            return None
+        if resp.status == 404:
+            return False
+        if resp.status != 200:
+            return None
+        # Save the page in the aocd cache (the part 1 page is the same for all users),
+        # so that the first view of the day does not need another request.
+        prose0 = aocd.models.AOCD_DATA_DIR / "prose" / f"{year}_{day:02d}_prose.0.html"
+        text = resp.data.decode(errors="replace")
+        if not prose0.exists() and "Advent of Code" in text:
+            prose0.parent.mkdir(parents=True, exist_ok=True)
+            prose0.write_text(text, encoding="utf-8")
+        return True
 
 
 def _translate_errors(fn):
@@ -54,6 +89,7 @@ def _translate_errors(fn):
 
 class AocdSource:
     def __init__(self, year: int) -> None:
+        set_user_agent()
         self.year = year
         self._puzzles: dict[int, Puzzle] = {}
         self._tried: set[tuple[int, int]] = set()  # (day, state) page requests done

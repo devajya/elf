@@ -9,10 +9,9 @@ def test_health(client):
 
 def test_calendar_states(client):
     data = client.get("/api/calendar").json()
-    assert data["year"] == 2026 and data["today"] == 3
-    states = [d["state"] for d in data["days"]]
-    assert states[:3] == ["open"] * 3
-    assert states[3:] == ["locked"] * 9
+    assert data["year"] == 2026 and data["today"] == 3 and data["complete"] is False
+    # the posted days, then the next day with its unlock time
+    assert [(d["day"], d["state"]) for d in data["days"]] == [(1, "open"), (2, "open"), (3, "open"), (4, "locked")]
 
 
 def test_foreign_host_is_refused(client):

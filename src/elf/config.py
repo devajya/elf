@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, fields
 from datetime import datetime
 from pathlib import Path
 
@@ -18,12 +18,14 @@ def _default_year(now: datetime) -> int:
     return local.year if local.month == 12 else local.year - 1
 
 
+def default_workspace(year: int) -> Path:
+    return Path(f"~/advent-of-code-{year}").expanduser()
+
+
 @dataclass(frozen=True)
 class Config:
     year: int
-    # AoC 2025 had 12 days. Change this value if a later year has a different number.
-    days: int = 12
-    workspace: Path = field(default_factory=lambda: Path("~/aoc-solutions").expanduser())
+    workspace: Path  # a git repo for one year: <workspace>/dayNN/solution.py
     port: int = 8125
     python: str = "python3"
     timeout: float = 60.0
@@ -45,4 +47,5 @@ def load_config(path: Path | None = None, now: datetime | None = None) -> Config
     if "workspace" in values:
         values["workspace"] = Path(values["workspace"]).expanduser().resolve()
     values.setdefault("year", _default_year(now or now_utc()))
+    values.setdefault("workspace", default_workspace(values["year"]))
     return Config(**values)

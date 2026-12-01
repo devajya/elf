@@ -1,4 +1,5 @@
-export type DayState = "locked" | "open" | "solved";
+// pending: unlocked, but the server has not confirmed that AoC posted the day.
+export type DayState = "locked" | "pending" | "open" | "solved";
 
 export interface CalendarDay {
   day: number;
@@ -10,6 +11,7 @@ export interface CalendarDay {
 export interface CalendarData {
   year: number;
   today: number | null;
+  complete: boolean; // the event has no more days
   days: CalendarDay[];
 }
 

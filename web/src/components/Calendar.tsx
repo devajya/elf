@@ -21,15 +21,21 @@ function Stars({ n }: { n: number }) {
   );
 }
 
+// Columns for n tiles: a square grid, with 1 to 5 columns.
+export function columns(n: number): number {
+  return Math.min(5, Math.max(1, Math.ceil(Math.sqrt(n))));
+}
+
 function DayTile({ d, today, now }: { d: CalendarDay; today: boolean; now: number }) {
   const unlockMs = new Date(d.unlocks_at).getTime();
-  const locked = d.state === "locked" && unlockMs > now;
+  const locked = d.state === "locked" || d.state === "pending";
   const cls = `tile ${locked ? "locked" : "open"} ${today ? "today" : ""} ${d.stars === 2 ? "done" : ""}`;
+  const status = unlockMs > now ? formatCountdown(unlockMs - now) : "checking…";
   const body = (
     <>
       <span className="ribbon" aria-hidden="true" />
       <span className="num">{d.day}</span>
-      {locked ? <span className="countdown">{formatCountdown(unlockMs - now)}</span> : <Stars n={d.stars} />}
+      {locked ? <span className="countdown">{status}</span> : <Stars n={d.stars} />}
     </>
   );
   return locked ? (
@@ -52,15 +58,22 @@ export default function Calendar() {
     api.calendar().then(setData, (e: Error) => setError(e.message));
   }, []);
 
-  // Get the calendar again when a locked day passes its unlock time.
-  const nextUnlock = data?.days.find((d) => d.state === "locked")?.unlocks_at;
+  // When the next day passes its unlock time, ask the server again (a few seconds later,
+  // then each 30 s until the server confirms it). The server limits its requests to AoC.
+  const next = data?.days.find((d) => d.state === "locked" || d.state === "pending");
+  const due = next ? new Date(next.unlocks_at).getTime() + 3000 : null;
+  const [lastAsk, setLastAsk] = useState(0);
   useEffect(() => {
-    if (nextUnlock && new Date(nextUnlock).getTime() <= now) api.calendar().then(setData, () => {});
-  }, [nextUnlock, now]);
+    if (due !== null && now >= due && now - lastAsk >= 30_000) {
+      setLastAsk(now);
+      api.calendar().then(setData, () => {});
+    }
+  }, [due, now, lastAsk]);
 
   if (error) return <p className="center error">Cannot load the calendar: {error}</p>;
   if (!data) return <p className="center">Waking the elves…</p>;
   const stars = data.days.reduce((n, d) => n + d.stars, 0);
+  const posted = data.days.filter((d) => d.state === "open" || d.state === "solved").length;
   return (
     <main className="calendar-page">
       <header className="title">
@@ -68,10 +81,11 @@ export default function Calendar() {
           Advent of Code <span className="year">{data.year}</span>
         </h1>
         <p className="subtitle">
-          <span className="star on">★</span> {stars} / {data.days.length * 2}
+          <span className="star on">★</span> {stars} / {posted * 2}
+          {data.complete && <span className="muted"> · the event is complete</span>}
         </p>
       </header>
-      <section className="calendar" aria-label="Calendar" style={{ ["--cols" as string]: data.days.length > 12 ? 5 : 4 }}>
+      <section className="calendar" aria-label="Calendar" style={{ ["--cols" as string]: columns(data.days.length) }}>
         {data.days.map((d) => (
           <DayTile key={d.day} d={d} today={d.day === data.today} now={now} />
         ))}

@@ -12,12 +12,19 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .adapters.puzzle import PolicySource, PuzzlePage, PuzzleSource, SourceError
+from pydantic import BaseModel, Field
+
+from .adapters.puzzle import Locked, PolicySource, PuzzlePage, PuzzleSource, SourceError
 from .calendar import is_unlocked, latest_open_day, now_utc, unlock_time
 from .config import Config
 from .security import LocalOnlyMiddleware, local_hosts
+from .workspace import Workspace
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+class SolutionBody(BaseModel):
+    code: str = Field(max_length=1_000_000)
 
 
 @dataclass
@@ -41,6 +48,8 @@ def page_json(day: int, page: PuzzlePage, year: int) -> dict:
 def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
     cfg = services.config
     source = PolicySource(services.source, cfg.year, cfg.days, lambda: services.clock())
+    workspace = Workspace(cfg.workspace, cfg.year)
+    workspace.prepare()
     app = FastAPI(title="elf")
     # ELF_DEV_ORIGIN permits the Vite dev server (for example localhost:5173).
     extra = [os.environ["ELF_DEV_ORIGIN"]] if os.environ.get("ELF_DEV_ORIGIN") else []
@@ -87,6 +96,21 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
     @app.post("/api/days/{day}/refresh")
     def refresh(day: int) -> dict:
         return page_json(day, source.refresh(day), cfg.year)
+
+    def check_open(day: int) -> None:
+        if not 1 <= day <= cfg.days or not is_unlocked(cfg.year, day, services.clock()):
+            raise Locked(f"day {day} is not unlocked yet")
+
+    @app.get("/api/days/{day}/solution")
+    def get_solution(day: int) -> dict:
+        check_open(day)
+        return {"code": workspace.read_solution(day), "path": str(workspace.solution_path(day))}
+
+    @app.put("/api/days/{day}/solution")
+    def put_solution(day: int, body: SolutionBody) -> dict:
+        check_open(day)
+        workspace.write_solution(day, body.code)
+        return {"ok": True}
 
     if (static_dir / "index.html").is_file():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")

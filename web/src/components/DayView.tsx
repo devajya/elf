@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type DayData } from "../api";
-import { dayHash } from "../route";
 import PuzzlePane from "./PuzzlePane";
-import InputView from "./InputView";
-
-type Tab = "input";
+import WorkPane from "./WorkPane";
 
 function defaultPart(data: DayData): 1 | 2 {
   return data.solved.includes(1) && data.articles.length > 1 ? 2 : 1;
@@ -14,7 +11,6 @@ export default function DayView({ day, part: routePart }: { day: number; part: 1
   const [data, setData] = useState<DayData | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("input");
 
   const load = useCallback(() => {
     setError(null);
@@ -78,28 +74,7 @@ export default function DayView({ day, part: routePart }: { day: number; part: 1
       </nav>
       <div className="split">
         <PuzzlePane data={data} part={part} />
-        <section className="work">
-          <div className="tabs" role="tablist">
-            <div className="part-switch">
-              {[1, 2].map((p) => (
-                <a
-                  key={p}
-                  role="tab"
-                  aria-selected={part === p}
-                  className={`part ${part === p ? "active" : ""} ${p === 2 && data.articles.length < 2 ? "disabled" : ""}`}
-                  href={p === 2 && data.articles.length < 2 ? undefined : dayHash(day, p as 1 | 2)}
-                >
-                  Part {p}
-                </a>
-              ))}
-            </div>
-            <span className="spacer" />
-            <button role="tab" aria-selected={tab === "input"} className={`tab ${tab === "input" ? "active" : ""}`} onClick={() => setTab("input")}>
-              input.txt
-            </button>
-          </div>
-          <div className="tab-body">{tab === "input" && <InputView day={day} />}</div>
-        </section>
+        <WorkPane day={day} part={part} data={data} />
       </div>
     </div>
   );

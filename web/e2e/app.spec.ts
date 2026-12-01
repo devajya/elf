@@ -23,3 +23,16 @@ test("a locked day shows an error", async ({ page }) => {
   await page.goto("/#/day/9");
   await expect(page.getByText("day 9 is not unlocked yet")).toBeVisible();
 });
+
+test("the editor shows the template and saves changes", async ({ page }) => {
+  await page.goto("/#/day/1");
+  const editor = page.getByTestId("code-editor");
+  await expect(editor).toContainText("def part1");
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("answer = 4242\n");
+  await page.keyboard.press("ControlOrMeta+S");
+  await expect(page.locator(".save-status")).toHaveText("saved");
+  await page.reload();
+  await expect(page.getByTestId("code-editor")).toContainText("4242");
+});

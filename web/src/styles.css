@@ -634,3 +634,66 @@ button:disabled {
 .test-expected input {
   flex: 1;
 }
+
+/* Submit */
+.submit-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.answer-input {
+  width: 160px;
+  font: 0.9rem var(--mono);
+  color: var(--gold);
+  background: #0b1528;
+  border: 1px solid #33466b;
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+
+.answer-input:focus {
+  outline: 1px solid var(--gold);
+}
+
+.solved-note {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.solved-note code {
+  color: var(--gold);
+}
+
+.verdict {
+  max-width: 340px;
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verdict.good { color: var(--pine); }
+.verdict.bad { color: #ff8a95; }
+
+.burst {
+  position: absolute;
+  right: 60px;
+  top: 50%;
+  pointer-events: none;
+}
+
+.burst span {
+  position: absolute;
+  color: var(--gold);
+  text-shadow: 0 0 8px var(--gold);
+  animation: burst 1.1s ease-out forwards;
+}
+
+@keyframes burst {
+  from { transform: rotate(var(--a)) translateY(0) scale(0.4); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-70px) scale(1.2); opacity: 0; }
+}

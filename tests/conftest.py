@@ -35,3 +35,20 @@ def services(config: Config, source: FakeSource) -> Services:
 def client(services: Services, tmp_path: Path) -> TestClient:
     app = create_app(services, static_dir=tmp_path / "no-static")
     return TestClient(app, base_url=f"http://localhost:{PORT}")
+
+
+GIT_ENV = {
+    # Do not use the global git config (for example commit signing) in tests.
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "Test Elf",
+    "GIT_AUTHOR_EMAIL": "elf@example.invalid",
+    "GIT_COMMITTER_NAME": "Test Elf",
+    "GIT_COMMITTER_EMAIL": "elf@example.invalid",
+}
+
+
+@pytest.fixture(autouse=True)
+def isolated_git(monkeypatch):
+    for k, v in GIT_ENV.items():
+        monkeypatch.setenv(k, v)

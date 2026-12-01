@@ -55,6 +55,10 @@ class SourceError(Exception):
         self.retry_after = retry_after
 
 
+class BadRequest(SourceError):
+    status = 400
+
+
 class NotLoggedIn(SourceError):
     status = 401
 
@@ -151,11 +155,11 @@ class PolicySource:
         self._check_open(day)
         answer = answer.strip()
         if part not in (1, 2):
-            raise SourceError("part must be 1 or 2")
+            raise BadRequest("part must be 1 or 2")
         if not answer or answer == "None":
-            raise SourceError("the answer is empty")
+            raise BadRequest("the answer is empty")
         if part == 2 and 1 not in self.inner.solved_parts(day):
-            raise SourceError("solve part 1 first")
+            raise BadRequest("solve part 1 first")
         if not self._submit_lock.acquire(blocking=False):
             raise Busy("a submit is already in progress")
         try:

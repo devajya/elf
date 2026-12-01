@@ -49,6 +49,18 @@ export interface DayData {
   url: string;
 }
 
+export interface SyncResult {
+  committed: boolean;
+  pushed: boolean;
+  message: string;
+}
+
+export interface SubmitResponse {
+  result: { status: "correct" | "wrong" | "blocked" | "already_solved"; message: string };
+  sync: SyncResult | null;
+  day: DayData;
+}
+
 export interface TestCaseData {
   part: 1 | 2;
   input: string;
@@ -59,7 +71,9 @@ export const api = {
   calendar: () => request<CalendarData>("GET", "/api/calendar"),
   day: (day: number) => request<DayData>("GET", `/api/days/${day}`),
   input: (day: number) => request<{ input: string }>("GET", `/api/days/${day}/input`).then((r) => r.input),
-  refresh: (day: number) => request<DayData>("POST", `/api/days/${day}/refresh`),
+  refresh: (day: number) => request<DayData & { sync: SyncResult | null }>("POST", `/api/days/${day}/refresh`),
+  submit: (day: number, part: 1 | 2, answer: string) =>
+    request<SubmitResponse>("POST", `/api/days/${day}/submit`, { part, answer }),
   solution: (day: number) => request<{ code: string; path: string }>("GET", `/api/days/${day}/solution`),
   saveSolution: (day: number, code: string) => request<{ ok: boolean }>("PUT", `/api/days/${day}/solution`, { code }),
   tests: (day: number) => request<{ tests: TestCaseData[] }>("GET", `/api/days/${day}/tests`).then((r) => r.tests),

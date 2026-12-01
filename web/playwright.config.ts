@@ -10,6 +10,6 @@ export default defineConfig({
     command: "rm -rf .e2e-workspace && uv run elf --no-open",
     url: "http://localhost:8199/api/health",
     reuseExistingServer: false,
-    env: { ELF_CONFIG: "e2e/config.toml", ELF_NOW: "2026-12-03T12:00:00+00:00" },
+    env: { ELF_DEMO: "1", ELF_CONFIG: "e2e/config.toml", ELF_NOW: "2026-12-03T12:00:00+00:00" },
   },
 });

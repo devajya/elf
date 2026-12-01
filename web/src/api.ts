@@ -40,6 +40,18 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   return resp.json() as Promise<T>;
 }
 
+export interface DayData {
+  day: number;
+  title: string;
+  articles: string[];
+  solved: number[];
+  answers: Record<string, string>;
+  url: string;
+}
+
 export const api = {
   calendar: () => request<CalendarData>("GET", "/api/calendar"),
+  day: (day: number) => request<DayData>("GET", `/api/days/${day}`),
+  input: (day: number) => request<{ input: string }>("GET", `/api/days/${day}/input`).then((r) => r.input),
+  refresh: (day: number) => request<DayData>("POST", `/api/days/${day}/refresh`),
 };

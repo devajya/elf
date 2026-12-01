@@ -9,3 +9,17 @@ test("calendar shows open and locked days", async ({ page }) => {
   await page.getByTestId("day-2").click();
   await expect(page).toHaveURL(/#\/day\/2$/);
 });
+
+test("day page shows the puzzle and the input", async ({ page }) => {
+  await page.goto("/#/day/2");
+  await expect(page.getByRole("heading", { level: 1, name: /Day 2: Sleigh Ballast/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Puzzle" })).toContainText("What is the total weight");
+  await expect(page.getByText("Part 2 unlocks when part 1 is correct")).toBeVisible();
+  await page.getByRole("tab", { name: "input.txt" }).click();
+  await expect(page.getByTestId("input-text")).not.toBeEmpty();
+});
+
+test("a locked day shows an error", async ({ page }) => {
+  await page.goto("/#/day/9");
+  await expect(page.getByText("day 9 is not unlocked yet")).toBeVisible();
+});

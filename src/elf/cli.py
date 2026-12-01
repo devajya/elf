@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -44,9 +45,20 @@ def _open_when_ready(cfg: Config, launcher: Launcher, url: str) -> None:
 
 
 def build_app(cfg: Config):
+    from .adapters.puzzle import PuzzleSource
     from .server import Services, create_app
 
-    services = Services(config=cfg)
+    source: PuzzleSource
+    if os.environ.get("ELF_DEMO"):
+        # Offline demo puzzle. The browser tests use it.
+        from .adapters.fake import FakeSource
+
+        source = FakeSource()
+    else:
+        from .adapters.aocd_source import AocdSource
+
+        source = AocdSource(cfg.year)
+    services = Services(config=cfg, source=source)
     # ELF_NOW fixes the clock (ISO time). The browser tests use it.
     if fixed := os.environ.get("ELF_NOW"):
         now = datetime.fromisoformat(fixed)
@@ -67,6 +79,47 @@ def serve(cfg: Config, path: str, no_open: bool) -> None:
     threading.Thread(target=_open_when_ready, args=(cfg, launcher, url), daemon=True).start()
     typer.echo(f"elf: {base_url(cfg)}  (Ctrl+C to stop)")
     uvicorn.run(app_, host="127.0.0.1", port=cfg.port, log_level="warning")
+
+
+def save_token(token: str) -> Path:
+    """Write the session cookie to aocd's token file, readable by this user only."""
+    from aocd.models import AOCD_CONFIG_DIR
+
+    path = AOCD_CONFIG_DIR / "token"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch(mode=0o600, exist_ok=True)
+    path.chmod(0o600)
+    path.write_text(token.strip() + "\n", encoding="utf-8")
+    return path
+
+
+@app.command()
+def login(
+    token: Annotated[str | None, typer.Option(help="The session cookie. If you do not give it, elf asks for it.")] = None,
+    check: Annotated[bool, typer.Option(help="Send one request to AoC to make sure the cookie is valid.")] = True,
+) -> None:
+    """Store your AoC session cookie.
+
+    In the browser, log in to adventofcode.com, open the developer tools, and copy the
+    value of the "session" cookie.
+    """
+    if token is None:
+        token = typer.prompt("AoC session cookie", hide_input=True)
+    token = token.strip()
+    if not token:
+        raise typer.BadParameter("the cookie is empty")
+    if check:
+        from aocd.exceptions import DeadTokenError
+        from aocd.models import User
+
+        try:
+            owner = User(token).id  # one request to /settings; aocd caches the result
+        except DeadTokenError:
+            typer.echo("AoC does not accept this cookie. Nothing was saved.", err=True)
+            raise typer.Exit(1)
+        typer.echo(f"Logged in as {owner.split('.')[1]}.")
+    path = save_token(token)
+    typer.echo(f"Saved the cookie to {path}.")
 
 
 @app.callback(invoke_without_command=True)

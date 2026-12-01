@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dayHash, parseHash } from "./route";
 import { formatCountdown } from "./time";
+import { absoluteAocUrl } from "./puzzleHtml";
 
 describe("parseHash", () => {
   it("gives the calendar for empty or unknown hashes", () => {
@@ -23,5 +24,13 @@ describe("formatCountdown", () => {
     expect(formatCountdown(65_000)).toBe("1m 5s");
     expect(formatCountdown(3 * 3600_000 + 120_000)).toBe("3h 2m");
     expect(formatCountdown(2 * 86400_000 + 3600_000)).toBe("2d 1h");
+  });
+});
+
+describe("absoluteAocUrl", () => {
+  it("makes AoC links absolute and keeps anchors", () => {
+    expect(absoluteAocUrl("/2026/day/1/input")).toBe("https://adventofcode.com/2026/day/1/input");
+    expect(absoluteAocUrl("https://example.com/x")).toBe("https://example.com/x");
+    expect(absoluteAocUrl("#part2")).toBe("#part2");
   });
 });

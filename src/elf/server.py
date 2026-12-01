@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from .adapters.puzzle import Locked, PolicySource, PuzzlePage, PuzzleSource, SourceError, TestCase
 from .adapters.runner import Emit, PythonRunner, Runner
+from .adapters.sync import GitSync, SolutionSync
 from .calendar import is_unlocked, latest_open_day, now_utc, unlock_time
 from .config import Config
 from .security import LocalOnlyMiddleware, local_hosts
@@ -29,6 +30,11 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 class SolutionBody(BaseModel):
     code: str = Field(max_length=1_000_000)
+
+
+class SubmitBody(BaseModel):
+    part: Literal[1, 2]
+    answer: str = Field(max_length=1000)
 
 
 class TestItem(BaseModel):
@@ -51,6 +57,7 @@ class Services:
     source: PuzzleSource
     clock: Callable[[], datetime] = field(default=now_utc)
     runner: Runner | None = None  # None: PythonRunner from the config
+    sync: SolutionSync | None = None  # None: GitSync in the workspace
 
 
 def page_json(day: int, page: PuzzlePage, year: int) -> dict:
@@ -70,6 +77,8 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
     workspace = Workspace(cfg.workspace, cfg.year)
     workspace.prepare()
     runner = services.runner or PythonRunner(cfg.python, cfg.timeout)
+    sync = services.sync or GitSync(cfg.workspace)
+    sync.prepare()
     app = FastAPI(title="elf")
     # ELF_DEV_ORIGIN permits the Vite dev server (for example localhost:5173).
     extra = [os.environ["ELF_DEV_ORIGIN"]] if os.environ.get("ELF_DEV_ORIGIN") else []
@@ -113,9 +122,30 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
     def get_input(day: int) -> dict:
         return {"input": source.input(day)}
 
+    def sync_parts(day: int, parts: list[int], note: str = "") -> dict | None:
+        if not parts:
+            return None
+        names = " and ".join(f"part {p}" for p in parts)
+        message = f"solve {cfg.year} day {day:02d} {names}{note}"
+        return sync.sync([workspace.day_dir(day)], message).to_json()
+
     @app.post("/api/days/{day}/refresh")
     def refresh(day: int) -> dict:
-        return page_json(day, source.refresh(day), cfg.year)
+        before = source.solved_parts(day)
+        page = source.refresh(day)
+        new = sorted(set(page.solved) - before)
+        return {**page_json(day, page, cfg.year), "sync": sync_parts(day, new, " (submitted on the AoC site)")}
+
+    @app.post("/api/days/{day}/submit")
+    def submit(day: int, body: SubmitBody) -> dict:
+        result = source.submit(day, body.part, body.answer)
+        synced = sync_parts(day, [body.part]) if result.status == "correct" else None
+        # After a correct part 1, page() gets the part 2 text (one request).
+        return {
+            "result": {"status": result.status, "message": result.message},
+            "sync": synced,
+            "day": page_json(day, source.page(day), cfg.year),
+        }
 
     def check_open(day: int) -> None:
         if not 1 <= day <= cfg.days or not is_unlocked(cfg.year, day, services.clock()):

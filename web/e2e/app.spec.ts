@@ -89,3 +89,19 @@ test("import examples, then run the tests", async ({ page, request }) => {
   const saved = await (await request.get("/api/days/1/tests")).json();
   expect(saved.tests).toHaveLength(3);
 });
+
+test("submit a wrong answer, then the right one", async ({ page, request }) => {
+  await request.put("/api/days/2/solution", { data: { code: SUM_SOLUTION } });
+  await page.goto("/#/day/2/1");
+  const answer = page.getByRole("textbox", { name: "Answer" });
+  await answer.fill("1");
+  await page.getByRole("button", { name: "★ Submit" }).click();
+  await expect(page.getByTestId("verdict")).toContainText("too low");
+  await page.getByRole("button", { name: /Run part 1/ }).click();
+  const expected = await expectedSum(request, 2);
+  await expect(answer).toHaveValue(expected);
+  await page.getByRole("button", { name: "★ Submit" }).click();
+  await expect(page.getByTestId("verdict")).toContainText("right answer");
+  await expect(page.getByTestId("verdict")).toContainText("no remote");
+  await expect(page.getByText(`solved: ${expected}`)).toBeVisible();
+});

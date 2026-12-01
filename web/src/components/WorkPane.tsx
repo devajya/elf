@@ -7,6 +7,7 @@ import OutputLog, { ResultLine } from "./OutputPanel";
 import { useRun } from "../useRun";
 import { useTests } from "../useTests";
 import TestsPanel from "./TestsPanel";
+import SubmitBox from "./SubmitBox";
 
 // Monaco is large. Load it only on the day page.
 const CodeEditor = lazy(() => import("./CodeEditor"));
@@ -25,9 +26,10 @@ interface Props {
   day: number;
   part: 1 | 2;
   data: DayData;
+  onDay: (data: DayData) => void;
 }
 
-export default function WorkPane({ day, part, data }: Props) {
+export default function WorkPane({ day, part, data, onDay }: Props) {
   const [tab, setTab] = useState<Tab>("code");
   const solution = useSolution(day);
   const run = useRun();
@@ -102,6 +104,8 @@ export default function WorkPane({ day, part, data }: Props) {
           )}
           {run.running && <span className="spinner" aria-label="running" />}
           {run.result && <ResultLine result={run.result} />}
+          <span className="spacer" />
+          <SubmitBox day={day} part={part} data={data} answer={run.result?.part === part ? run.result.answer : null} onDay={onDay} />
         </div>
         <OutputLog chunks={run.chunks} truncated={!!run.result?.truncated} />
       </div>

@@ -24,7 +24,8 @@ export default function DayView({ day, part: routePart }: { day: number; part: 1
       const fresh = await api.refresh(day);
       const gained = fresh.solved.length - (data?.solved.length ?? 0);
       setData(fresh);
-      setNotice(gained > 0 ? "AoC shows a new star!" : "AoC shows no new stars.");
+      const synced = fresh.sync ? ` ${fresh.sync.pushed ? "Synced to GitHub." : fresh.sync.message}` : "";
+      setNotice(gained > 0 ? `AoC shows a new star!${synced}` : "AoC shows no new stars.");
     } catch (e) {
       setNotice((e as Error).message);
     }
@@ -74,7 +75,7 @@ export default function DayView({ day, part: routePart }: { day: number; part: 1
       </nav>
       <div className="split">
         <PuzzlePane data={data} part={part} />
-        <WorkPane day={day} part={part} data={data} />
+        <WorkPane day={day} part={part} data={data} onDay={setData} />
       </div>
     </div>
   );

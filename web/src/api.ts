@@ -54,4 +54,6 @@ export const api = {
   day: (day: number) => request<DayData>("GET", `/api/days/${day}`),
   input: (day: number) => request<{ input: string }>("GET", `/api/days/${day}/input`).then((r) => r.input),
   refresh: (day: number) => request<DayData>("POST", `/api/days/${day}/refresh`),
+  solution: (day: number) => request<{ code: string; path: string }>("GET", `/api/days/${day}/solution`),
+  saveSolution: (day: number, code: string) => request<{ ok: boolean }>("PUT", `/api/days/${day}/solution`, { code }),
 };

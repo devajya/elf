@@ -426,3 +426,26 @@ button:disabled {
   padding: 8px 14px;
   font: 0.85rem/1.45 var(--mono);
 }
+
+.tab-panel {
+  position: absolute;
+  inset: 0;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+.code-editor {
+  position: absolute;
+  inset: 0;
+}
+
+.save-status {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.save-status.unsaved { color: var(--gold); }
+.save-status.error { color: var(--holly); }

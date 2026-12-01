@@ -1,0 +1,66 @@
+"""The solutions workspace on disk: <workspace>/<year>/dayNN/solution.py."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+TEMPLATE = '''"""Advent of Code {year}, day {day}."""
+
+
+def part1(data: str):
+    ...
+
+
+def part2(data: str):
+    ...
+'''
+
+GITIGNORE = """# AoC asks people not to share inputs or puzzle text.
+input.txt
+tests.toml
+__pycache__/
+"""
+
+
+def atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+class Workspace:
+    def __init__(self, root: Path, year: int) -> None:
+        self.root = root
+        self.year = year
+
+    def prepare(self) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        gitignore = self.root / ".gitignore"
+        if not gitignore.exists():
+            gitignore.write_text(GITIGNORE, encoding="utf-8")
+
+    def day_dir(self, day: int) -> Path:
+        return self.root / str(self.year) / f"day{day:02d}"
+
+    def solution_path(self, day: int) -> Path:
+        return self.day_dir(day) / "solution.py"
+
+    def tests_path(self, day: int) -> Path:
+        return self.day_dir(day) / "tests.toml"
+
+    def read_solution(self, day: int) -> str:
+        path = self.solution_path(day)
+        if not path.exists():
+            atomic_write(path, TEMPLATE.format(year=self.year, day=day))
+        return path.read_text(encoding="utf-8")
+
+    def write_solution(self, day: int, code: str) -> None:
+        atomic_write(self.solution_path(day), code)

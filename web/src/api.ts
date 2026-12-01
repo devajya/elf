@@ -49,6 +49,12 @@ export interface DayData {
   url: string;
 }
 
+export interface TestCaseData {
+  part: 1 | 2;
+  input: string;
+  expected: string;
+}
+
 export const api = {
   calendar: () => request<CalendarData>("GET", "/api/calendar"),
   day: (day: number) => request<DayData>("GET", `/api/days/${day}`),
@@ -56,4 +62,8 @@ export const api = {
   refresh: (day: number) => request<DayData>("POST", `/api/days/${day}/refresh`),
   solution: (day: number) => request<{ code: string; path: string }>("GET", `/api/days/${day}/solution`),
   saveSolution: (day: number, code: string) => request<{ ok: boolean }>("PUT", `/api/days/${day}/solution`, { code }),
+  tests: (day: number) => request<{ tests: TestCaseData[] }>("GET", `/api/days/${day}/tests`).then((r) => r.tests),
+  saveTests: (day: number, tests: TestCaseData[]) => request<{ tests: TestCaseData[] }>("PUT", `/api/days/${day}/tests`, { tests }),
+  importExamples: (day: number) =>
+    request<{ tests: TestCaseData[]; added: number; found: number }>("POST", `/api/days/${day}/tests/import`),
 };

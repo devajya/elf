@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
@@ -16,8 +17,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .adapters.puzzle import Locked, PolicySource, PuzzlePage, PuzzleSource, SourceError
-from .adapters.runner import PythonRunner, Runner
+from .adapters.puzzle import Locked, PolicySource, PuzzlePage, PuzzleSource, SourceError, TestCase
+from .adapters.runner import Emit, PythonRunner, Runner
 from .calendar import is_unlocked, latest_open_day, now_utc, unlock_time
 from .config import Config
 from .security import LocalOnlyMiddleware, local_hosts
@@ -28,6 +29,20 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 class SolutionBody(BaseModel):
     code: str = Field(max_length=1_000_000)
+
+
+class TestItem(BaseModel):
+    part: Literal[1, 2]
+    input: str = Field(max_length=1_000_000)
+    expected: str = Field(max_length=10_000)
+
+
+class TestsBody(BaseModel):
+    tests: list[TestItem] = Field(max_length=100)
+
+
+def tests_json(tests: list[TestCase]) -> dict:
+    return {"tests": [{"part": t.part, "input": t.input, "expected": t.expected} for t in tests]}
 
 
 @dataclass
@@ -117,6 +132,44 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
         workspace.write_solution(day, body.code)
         return {"ok": True}
 
+    @app.get("/api/days/{day}/tests")
+    def get_tests(day: int) -> dict:
+        check_open(day)
+        return tests_json(workspace.read_tests(day))
+
+    @app.put("/api/days/{day}/tests")
+    def put_tests(day: int, body: TestsBody) -> dict:
+        check_open(day)
+        tests = [TestCase(t.part, t.input, t.expected) for t in body.tests]
+        workspace.write_tests(day, tests)
+        return tests_json(tests)
+
+    @app.post("/api/days/{day}/tests/import")
+    def import_examples(day: int) -> dict:
+        """Add the examples that the aocd parser finds in the cached puzzle page."""
+        tests = workspace.read_tests(day)
+        known = {(t.part, t.input, t.expected) for t in tests}
+        found = source.examples(day)
+        new = [t for t in found if (t.part, t.input, t.expected) not in known]
+        if new:
+            workspace.write_tests(day, tests + new)
+        return {**tests_json(tests + new), "added": len(new), "found": len(found)}
+
+    async def run_tests(day: int, part: int, emit: Emit, send: Callable[[dict], Awaitable[None]]) -> tuple[int, int]:
+        cases = [t for t in workspace.read_tests(day) if t.part == part]
+        if not cases:
+            raise SourceError(f"there are no tests for part {part}: add one in the tests tab")
+        passed = 0
+        for i, case in enumerate(cases, 1):
+            await send({"type": "start", "label": f"part {part}, test {i} of {len(cases)}"})
+            result = await runner.run(workspace.solution_path(day), part, case.input, emit)
+            ok = result.error is None and result.answer is not None and result.answer.strip() == case.expected.strip()
+            passed += ok
+            await send(
+                {"type": "test", "index": i, "passed": ok, "expected": case.expected, "actual": result.answer, "error": result.error}
+            )
+        return passed, len(cases)
+
     async def execute(ws: WebSocket, msg: dict) -> None:
         """Run one request from the page and stream the events back."""
 
@@ -129,10 +182,14 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
                 raise SourceError("part must be 1 or 2")
             check_open(day)
             workspace.read_solution(day)  # makes the file from the template if necessary
-            data = await run_in_threadpool(source.input, day)
-            await ws.send_json({"type": "start", "label": f"part {part} on input.txt"})
-            result = await runner.run(workspace.solution_path(day), part, data, emit)
-            await ws.send_json({"type": "result", **result.to_json()})
+            if msg.get("mode") == "tests":
+                passed, total = await run_tests(day, part, emit, ws.send_json)
+                await ws.send_json({"type": "tests_done", "passed": passed, "total": total})
+            else:
+                data = await run_in_threadpool(source.input, day)
+                await ws.send_json({"type": "start", "label": f"part {part} on input.txt"})
+                result = await runner.run(workspace.solution_path(day), part, data, emit)
+                await ws.send_json({"type": "result", **result.to_json()})
             await ws.send_json({"type": "done", "stopped": False})
         except SourceError as err:
             await ws.send_json({"type": "error", "detail": str(err)})

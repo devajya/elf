@@ -43,6 +43,6 @@ def load_config(path: Path | None = None, now: datetime | None = None) -> Config
     if unknown:
         raise ValueError(f"unknown keys in {path}: {', '.join(unknown)}")
     if "workspace" in values:
-        values["workspace"] = Path(values["workspace"]).expanduser()
+        values["workspace"] = Path(values["workspace"]).expanduser().resolve()
     values.setdefault("year", _default_year(now or now_utc()))
     return Config(**values)

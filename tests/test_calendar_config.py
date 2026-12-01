@@ -34,7 +34,7 @@ def test_config_file_overrides(tmp_path):
     path.write_text('year = 2024\ndays = 25\nworkspace = "~/x"\n')
     cfg = load_config(path)
     assert (cfg.year, cfg.days) == (2024, 25)
-    assert not str(cfg.workspace).startswith("~")
+    assert cfg.workspace.is_absolute()
 
 
 def test_config_unknown_key_is_an_error(tmp_path):

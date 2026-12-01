@@ -36,3 +36,37 @@ test("the editor shows the template and saves changes", async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId("code-editor")).toContainText("4242");
 });
+
+const SUM_SOLUTION = `def part1(data):
+    print("adding", len(data.split()), "sacks")
+    return sum(map(int, data.split()))
+
+
+def part2(data):
+    return sum(int(x) ** 2 for x in data.split())
+`;
+
+async function expectedSum(request: import("@playwright/test").APIRequestContext, day: number) {
+  const { input } = await (await request.get(`/api/days/${day}/input`)).json();
+  return String(input.split("\n").reduce((n: number, x: string) => n + Number(x), 0));
+}
+
+test("run shows print output and the answer", async ({ page, request }) => {
+  await request.put("/api/days/2/solution", { data: { code: SUM_SOLUTION } });
+  await page.goto("/#/day/2");
+  await expect(page.getByTestId("code-editor")).toContainText("adding");
+  await page.getByRole("button", { name: /Run part 1/ }).click();
+  await expect(page.getByTestId("output-log")).toContainText("adding 200 sacks");
+  await expect(page.getByTestId("run-result")).toContainText(await expectedSum(request, 2));
+});
+
+test("stop ends a long run", async ({ page, request }) => {
+  await request.put("/api/days/3/solution", {
+    data: { code: "import time\n\ndef part1(data):\n    time.sleep(30)\n" },
+  });
+  await page.goto("/#/day/3");
+  await page.getByRole("button", { name: /Run part 1/ }).click();
+  await page.getByRole("button", { name: /Stop/ }).click();
+  await expect(page.getByTestId("output-log")).toContainText("stopped");
+  await expect(page.getByRole("button", { name: /Run part 1/ })).toBeVisible();
+});

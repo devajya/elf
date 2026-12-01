@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, type DayData, type SubmitResponse } from "../api";
+import { dayHash } from "../route";
+
+const PART2_DELAY_MS = 1500; // time to see the star before the page moves to part 2
 
 interface Props {
   day: number;
@@ -20,9 +23,8 @@ export default function SubmitBox({ day, part, data, answer, onDay }: Props) {
   const [verdict, setVerdict] = useState<{ ok: boolean; text: string } | null>(null);
   const [burst, setBurst] = useState(0);
 
-  useEffect(() => {
-    if (answer !== null) setDraft(answer);
-  }, [answer]);
+  // A new run result fills the box. A new part starts with an empty box.
+  useEffect(() => setDraft(answer ?? ""), [answer, part]);
   useEffect(() => setVerdict(null), [part]);
 
   const solved = data.solved.includes(part);
@@ -38,6 +40,10 @@ export default function SubmitBox({ day, part, data, answer, onDay }: Props) {
       setVerdict({ ok, text: (ok ? "★ " : "") + r.result.message + syncText(r) });
       if (ok) setBurst((b) => b + 1);
       onDay(r.day);
+      // Part 2 flow: after a correct part 1, the page moves to part 2 with no extra steps.
+      if (ok && part === 1 && r.day.articles.length > 1) {
+        window.setTimeout(() => (window.location.hash = dayHash(day, 2)), PART2_DELAY_MS);
+      }
     } catch (e) {
       setVerdict({ ok: false, text: (e as Error).message });
     } finally {

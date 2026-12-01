@@ -13,7 +13,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -250,6 +250,14 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
                 task.cancel()
                 with contextlib.suppress(BaseException):
                     await task
+
+    # The CLI opens /day/N/P. A redirect to the hash route is safer than a URL with "#",
+    # because some launchers (for example on Windows) can drop the fragment.
+    @app.get("/day/{day}")
+    @app.get("/day/{day}/{part}")
+    def go_to_day(day: int, part: int | None = None) -> RedirectResponse:
+        suffix = f"/{part}" if part in (1, 2) else ""
+        return RedirectResponse(f"/#/day/{day}{suffix}")
 
     if (static_dir / "index.html").is_file():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")

@@ -22,7 +22,7 @@ export function ResultLine({ result }: { result: RunResult & { part: number } })
     );
   return (
     <span className="result good" data-testid="run-result">
-      <span className="label">answer</span>
+      <span className="label">part {result.part} answer</span>
       <code className="answer">{result.answer}</code>
       {result.seconds !== null && <span className="muted">{formatSeconds(result.seconds)}</span>}
       <button className="ghost small" onClick={() => navigator.clipboard.writeText(result.answer!)}>

@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 import threading
 
+import aocd.models
 import urllib3
 from aocd.exceptions import AocdError, DeadTokenError, PuzzleLockedError
 from aocd.examples import Page
@@ -58,6 +60,9 @@ class AocdSource:
         self._lock = threading.Lock()
 
     def _puzzle(self, day: int) -> Puzzle:
+        # aocd's default_user() prints a long error each time there is no token. Check first.
+        if not os.environ.get("AOC_SESSION") and not (aocd.models.AOCD_CONFIG_DIR / "token").is_file():
+            raise NotLoggedIn(f"no AoC session: {LOGIN_HINT}")
         with self._lock:
             if day not in self._puzzles:
                 self._puzzles[day] = Puzzle(self.year, day, user=default_user())
@@ -78,7 +83,7 @@ class AocdSource:
     def solved_parts(self, day: int) -> set[int]:
         try:
             return self._solved(self._puzzle(day))
-        except (AocdError, urllib3.exceptions.HTTPError):
+        except (SourceError, AocdError, urllib3.exceptions.HTTPError):
             return set()
 
     @_translate_errors

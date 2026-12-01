@@ -41,7 +41,7 @@ export default function OutputLog({ chunks, truncated }: { chunks: Chunk[]; trun
   }, [chunks]);
   return (
     <pre className="output-log" ref={ref} data-testid="output-log">
-      {chunks.length === 0 && <span className="muted">Press Run (Ctrl+Enter) to run your code on your input.</span>}
+      {chunks.length === 0 && <span className="muted">Press Run (Ctrl+') to run your code on your input. Ctrl+Enter submits the answer.</span>}
       {chunks.map((c, i) => (
         <span key={i} className={c.stream}>
           {c.text}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { DayData } from "../api";
 import { dayHash } from "../route";
 import { useSolution, type SaveStatus } from "../useSolution";
@@ -41,6 +41,28 @@ export default function WorkPane({ day, part, data, onDay }: Props) {
     run.start(day, part, "input");
   };
 
+  // Window shortcuts: Ctrl+' runs, Ctrl+Enter submits. The capture phase sees the keys
+  // before Monaco, so Monaco does not also act on Ctrl+Enter ("insert line below").
+  const submitRef = useRef<(() => void) | null>(null);
+  const runRef = useRef(startRun);
+  runRef.current = startRun;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (e.key === "'" || e.code === "Quote") {
+        e.preventDefault();
+        e.stopPropagation();
+        void runRef.current();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        submitRef.current?.();
+      }
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, []);
+
   const startTests = async () => {
     if (run.running) return;
     await Promise.all([solution.flush(), tests.flush()]);
@@ -80,7 +102,7 @@ export default function WorkPane({ day, part, data, onDay }: Props) {
         <div className="tab-panel" hidden={tab !== "code"} title={solution.path}>
           {solution.initial !== null && (
             <Suspense fallback={<p className="pad muted">Loading the editor…</p>}>
-              <CodeEditor value={solution.initial} onChange={solution.change} onSave={solution.flush} onRun={startRun} />
+              <CodeEditor value={solution.initial} onChange={solution.change} onSave={solution.flush} />
             </Suspense>
           )}
         </div>
@@ -98,14 +120,14 @@ export default function WorkPane({ day, part, data, onDay }: Props) {
               ■ Stop
             </button>
           ) : (
-            <button className="run" onClick={startRun} title="Ctrl+Enter">
+            <button className="run" onClick={startRun} title="Ctrl+'">
               ▶ Run part {part}
             </button>
           )}
           {run.running && <span className="spinner" aria-label="running" />}
           {run.result && <ResultLine result={run.result} />}
           <span className="spacer" />
-          <SubmitBox day={day} part={part} data={data} answer={run.result?.part === part ? run.result.answer : null} onDay={onDay} />
+          <SubmitBox day={day} part={part} data={data} answer={run.result?.part === part ? run.result.answer : null} onDay={onDay} submitRef={submitRef} />
         </div>
         <OutputLog chunks={run.chunks} truncated={!!run.result?.truncated} />
       </div>

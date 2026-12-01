@@ -40,7 +40,7 @@ Then store your AoC session cookie:
 If elf is already active, these commands only open the browser.
 Add `--no-open` to start the server without the browser.
 
-In the editor, `Ctrl+Enter` runs the code and `Ctrl+S` saves it.
+On the day page, `Ctrl+'` runs the code, `Ctrl+Enter` submits the answer, and `Ctrl+S` saves the file.
 
 ## Solutions folder and GitHub sync
 

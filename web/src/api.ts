@@ -1,0 +1,45 @@
+export type DayState = "locked" | "open" | "solved";
+
+export interface CalendarDay {
+  day: number;
+  state: DayState;
+  stars: number;
+  unlocks_at: string;
+}
+
+export interface CalendarData {
+  year: number;
+  today: number | null;
+  days: CalendarDay[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const resp = await fetch(path, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!resp.ok) {
+    let msg = resp.statusText;
+    try {
+      msg = (await resp.json()).detail ?? msg;
+    } catch {
+      /* the body is not JSON */
+    }
+    throw new ApiError(resp.status, msg);
+  }
+  return resp.json() as Promise<T>;
+}
+
+export const api = {
+  calendar: () => request<CalendarData>("GET", "/api/calendar"),
+};

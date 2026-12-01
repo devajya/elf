@@ -11,12 +11,10 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Literal, Protocol
 
 from bs4 import BeautifulSoup
 
-from ..calendar import is_unlocked
 
 REFRESH_INTERVAL = 60.0  # seconds between two "Check AoC" requests for one day
 
@@ -109,27 +107,21 @@ class PolicySource:
     def __init__(
         self,
         inner: PuzzleSource,
-        year: int,
-        days: int,
-        clock: Callable[[], datetime],
+        is_open: Callable[[int], bool],
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.inner = inner
-        self.year = year
-        self.days = days
-        self.clock = clock
+        self.is_open = is_open  # True when the day is unlocked and posted
         self.monotonic = monotonic
         self._last_refresh: dict[int, float] = {}
         self._submit_lock = threading.Lock()
 
     def _check_open(self, day: int) -> None:
-        if not 1 <= day <= self.days:
-            raise Locked(f"day {day} is not in this event")
-        if not is_unlocked(self.year, day, self.clock()):
+        if not self.is_open(day):
             raise Locked(f"day {day} is not unlocked yet")
 
     def solved_parts(self, day: int) -> set[int]:
-        if not 1 <= day <= self.days or not is_unlocked(self.year, day, self.clock()):
+        if not self.is_open(day):
             return set()
         return self.inner.solved_parts(day)
 

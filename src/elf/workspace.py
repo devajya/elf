@@ -1,4 +1,4 @@
-"""The solutions workspace on disk: <workspace>/<year>/dayNN/solution.py."""
+"""The solutions workspace on disk: <workspace>/dayNN/solution.py. One workspace is one year."""
 
 from __future__ import annotations
 
@@ -28,6 +28,8 @@ GITIGNORE = """# AoC asks people not to share inputs or puzzle text.
 input.txt
 tests.toml
 __pycache__/
+# elf state (for example, which days are posted)
+.elf/
 """
 
 
@@ -55,10 +57,14 @@ class Workspace:
             gitignore.write_text(GITIGNORE, encoding="utf-8")
 
     def day_dir(self, day: int) -> Path:
-        return self.root / str(self.year) / f"day{day:02d}"
+        return self.root / f"day{day:02d}"
 
     def solution_path(self, day: int) -> Path:
         return self.day_dir(day) / "solution.py"
+
+    @property
+    def state_dir(self) -> Path:
+        return self.root / ".elf"
 
     def tests_path(self, day: int) -> Path:
         return self.day_dir(day) / "tests.toml"

@@ -70,3 +70,15 @@ class FakeSource:
 
     def examples(self, day: int) -> list[TestCase]:
         return [TestCase(1, EXAMPLE, "14"), TestCase(2, EXAMPLE, "52")]
+
+
+class FakeProbe:
+    """DayProbe for tests and demo mode: days 1..last_day are posted."""
+
+    def __init__(self, last_day: int = 12) -> None:
+        self.last_day = last_day
+        self.calls: list[int] = []
+
+    def is_posted(self, year: int, day: int) -> bool | None:
+        self.calls.append(day)
+        return day <= self.last_day

@@ -17,9 +17,10 @@ CLI (Typer) ── starts ──> FastAPI server on localhost ── opens ─�
                             SolutionSync  -> GitSync (git commit + push)
                             Launcher      -> default browser (WSL aware)
                                │
-disk: <workspace>/<year>/dayNN/solution.py   (git repo, solutions only)
-      <workspace>/<year>/dayNN/tests.toml    (not in git: it has puzzle text)
-      ~/.config/aocd/                        (aocd cache: token, inputs, prose, answers)
+disk: ~/advent-of-code-<year>/dayNN/solution.py  (git repo, solutions only)
+      ~/advent-of-code-<year>/dayNN/tests.toml   (not in git: it has puzzle text)
+      ~/advent-of-code-<year>/.elf/days.json     (not in git: the posted days)
+      ~/.config/aocd/                            (aocd cache: token, inputs, prose, answers)
 ```
 
 Front end: React, Vite, TypeScript and Monaco. The server serves the built files, so Node is not necessary at run time.
@@ -29,6 +30,8 @@ Front end: React, Vite, TypeScript and Monaco. The server serves the built files
 The AoC author asks automated tools to send few requests. `elf` obeys these rules:
 
 1. `elf` never sends a request for a day before it unlocks (midnight, America/New_York).
+   After a day unlocks, elf checks one time if AoC posted it (one public page request).
+   If the day is not posted one hour after the unlock, the event is complete and elf stops checking forever.
 2. `elf` gets each input one time only. aocd keeps it in its cache.
 3. `elf` gets the puzzle page one time for each state: not solved, part 1 solved, both parts solved.
    The page is fetched again only after a correct submit, or when you click "Check AoC".
@@ -46,7 +49,8 @@ The AoC author asks automated tools to send few requests. `elf` obeys these rule
 - Typer CLI `elf`. It starts uvicorn on localhost and opens the default browser. On WSL it opens the Windows browser.
 - If `elf` is already active on the port, the command only opens the browser.
 - `GET /api/calendar` gives each day and its state: locked, open or solved.
-- Config file `~/.config/elf/config.toml`: year, number of days, workspace, port, Python command.
+- Config file `~/.config/elf/config.toml` (optional): year, workspace, port, Python command.
+- The number of days is not in the config. `EventDays` finds it (see rule 1), and the calendar grid grows with it.
 - Test: unit tests for unlock times and config. API test for the calendar. A browser smoke test.
 
 ## Slice 2: Read the puzzle

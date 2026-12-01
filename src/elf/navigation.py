@@ -3,26 +3,21 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
-
-from .calendar import latest_open_day
 
 
-def today_path(year: int, days: int, now: datetime) -> str:
-    day = latest_open_day(year, days, now)
-    return f"day/{day}" if day else ""
+def today_path(known_days: int) -> str:
+    return f"day/{known_days}" if known_days else ""
 
 
-def next_path(year: int, days: int, now: datetime, solved_parts: Callable[[int], set[int]]) -> str:
-    """The first part that is not solved on the latest open day.
+def next_path(known_days: int, solved_parts: Callable[[int], set[int]]) -> str:
+    """The first part that is not solved on the latest posted day.
 
     `solved_parts` must read the local cache only, so this sends no request.
     """
-    day = latest_open_day(year, days, now)
-    if day is None:
+    if not known_days:
         return ""
-    solved = solved_parts(day)
+    solved = solved_parts(known_days)
     for part in (1, 2):
         if part not in solved:
-            return f"day/{day}/{part}"
-    return f"day/{day}"
+            return f"day/{known_days}/{part}"
+    return f"day/{known_days}"

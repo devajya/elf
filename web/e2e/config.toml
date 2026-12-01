@@ -1,6 +1,5 @@
 # Config for the browser tests. Paths are relative to web/.
 year = 2026
-days = 12
 port = 8199
 workspace = ".e2e-workspace"
 timeout = 10.0

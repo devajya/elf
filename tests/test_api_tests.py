@@ -25,7 +25,7 @@ def test_put_and_get_tests(client, config):
     assert client.get("/api/days/1/tests").json() == {"tests": []}
     assert client.put("/api/days/1/tests", json={"tests": TESTS}).json() == {"tests": TESTS}
     assert client.get("/api/days/1/tests").json() == {"tests": TESTS}
-    raw = tomllib.loads((config.workspace / "2026" / "day01" / "tests.toml").read_text())
+    raw = tomllib.loads((config.workspace / "day01" / "tests.toml").read_text())
     assert raw["test"][0]["expected"] == "14"
 
 

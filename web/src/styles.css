@@ -119,12 +119,13 @@ a {
 
 .calendar {
   display: grid;
-  grid-template-columns: repeat(var(--cols, 4), 1fr);
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 160px));
+  justify-content: center;
   gap: 18px;
 }
 
 @media (max-width: 640px) {
-  .calendar { grid-template-columns: repeat(3, 1fr); }
+  .calendar { grid-template-columns: repeat(min(var(--cols, 4), 3), minmax(0, 160px)); }
 }
 
 .tile {

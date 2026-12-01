@@ -15,7 +15,9 @@ from typing import Annotated
 import typer
 
 from .adapters.launcher import DefaultBrowser, Launcher, NoBrowser
+from .calendar import now_utc
 from .config import Config, load_config
+from .navigation import next_path, today_path
 
 app = typer.Typer(add_completion=False, help="A Christmas workspace for Advent of Code.")
 
@@ -58,12 +60,23 @@ def build_app(cfg: Config):
         from .adapters.aocd_source import AocdSource
 
         source = AocdSource(cfg.year)
-    services = Services(config=cfg, source=source)
+    return create_app(Services(config=cfg, source=source, clock=clock))
+
+
+def clock() -> datetime:
     # ELF_NOW fixes the clock (ISO time). The browser tests use it.
     if fixed := os.environ.get("ELF_NOW"):
-        now = datetime.fromisoformat(fixed)
-        services.clock = lambda: now
-    return create_app(services)
+        return datetime.fromisoformat(fixed)
+    return now_utc()
+
+
+def local_solved_parts(cfg: Config):
+    """Read solved parts from the aocd cache. This sends no request."""
+    if os.environ.get("ELF_DEMO"):
+        return lambda day: set()
+    from .adapters.aocd_source import AocdSource
+
+    return AocdSource(cfg.year).solved_parts
 
 
 def serve(cfg: Config, path: str, no_open: bool) -> None:
@@ -122,8 +135,22 @@ def login(
     typer.echo(f"Saved the cookie to {path}.")
 
 
+@app.command("next")
+def next_part(no_open: NoOpen = False) -> None:
+    """Open the first part that is not solved on the latest open day."""
+    cfg = load_config()
+    serve(cfg, next_path(cfg.year, cfg.days, clock(), local_solved_parts(cfg)), no_open)
+
+
+@app.command()
+def day(number: Annotated[int, typer.Argument(min=1, max=25, help="The day to open.")], no_open: NoOpen = False) -> None:
+    """Open one day."""
+    serve(load_config(), f"day/{number}", no_open)
+
+
 @app.callback(invoke_without_command=True)
 def main(ctx: typer.Context, no_open: NoOpen = False) -> None:
     """Start elf and open today's day."""
     if ctx.invoked_subcommand is None:
-        serve(load_config(), "", no_open)
+        cfg = load_config()
+        serve(cfg, today_path(cfg.year, cfg.days, clock()), no_open)

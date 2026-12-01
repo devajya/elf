@@ -58,6 +58,7 @@ test("run shows print output and the answer", async ({ page, request }) => {
   await page.getByRole("button", { name: /Run part 1/ }).click();
   await expect(page.getByTestId("output-log")).toContainText("adding 200 sacks");
   await expect(page.getByTestId("run-result")).toContainText(await expectedSum(request, 2));
+  await expect(page.getByTestId("run-result")).toContainText("part 1 answer");
 });
 
 test("stop ends a long run", async ({ page, request }) => {
@@ -104,4 +105,24 @@ test("submit a wrong answer, then the right one", async ({ page, request }) => {
   await expect(page.getByTestId("verdict")).toContainText("right answer");
   await expect(page.getByTestId("verdict")).toContainText("no remote");
   await expect(page.getByText(`solved: ${expected}`)).toBeVisible();
+});
+
+test("after a correct part 1, the page moves to part 2", async ({ page, request }) => {
+  await request.put("/api/days/3/solution", { data: { code: SUM_SOLUTION } });
+  await page.goto("/day/3"); // the URL that `elf day 3` opens
+  await expect(page).toHaveURL(/#\/day\/3$/);
+  await page.getByRole("button", { name: /Run part 1/ }).click();
+  await expect(page.getByTestId("run-result")).toContainText(await expectedSum(request, 3));
+  await page.getByRole("button", { name: "★ Submit" }).click();
+  await expect(page).toHaveURL(/#\/day\/3\/2$/);
+  await expect(page.getByRole("region", { name: "Puzzle" })).toContainText("sum of the squares");
+  await expect(page.getByRole("tab", { name: /Part 2/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("textbox", { name: "Answer" })).toHaveValue("");
+
+  await page.getByRole("button", { name: /Run part 2/ }).click();
+  await expect(page.getByTestId("run-result")).toContainText("part 2 answer");
+  await page.getByRole("button", { name: "★ Submit" }).click();
+  await expect(page.getByTestId("verdict")).toContainText("right answer");
+  await page.getByRole("link", { name: "← Calendar" }).click();
+  await expect(page.getByTestId("day-3")).toHaveClass(/done/);
 });

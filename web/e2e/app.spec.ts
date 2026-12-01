@@ -126,3 +126,18 @@ test("after a correct part 1, the page moves to part 2", async ({ page, request 
   await page.getByRole("link", { name: "← Calendar" }).click();
   await expect(page.getByTestId("day-3")).toHaveClass(/done/);
 });
+
+test("Ctrl+' runs and Ctrl+Enter submits", async ({ page, request }) => {
+  await request.put("/api/days/1/solution", { data: { code: SUM_SOLUTION } });
+  await page.goto("/#/day/1/1");
+  const editor = page.getByTestId("code-editor");
+  await expect(editor).toContainText("adding");
+  await editor.click();
+  await page.keyboard.press("Control+'");
+  await expect(page.getByTestId("run-result")).toContainText(await expectedSum(request, 1));
+  const before = (await (await request.get("/api/days/1/solution")).json()).code;
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByTestId("verdict")).toContainText("right answer");
+  // Monaco did not also insert a line
+  expect((await (await request.get("/api/days/1/solution")).json()).code).toBe(before);
+});

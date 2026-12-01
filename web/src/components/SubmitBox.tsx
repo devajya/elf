@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MutableRefObject } from "react";
 import { api, type DayData, type SubmitResponse } from "../api";
 import { dayHash } from "../route";
 
@@ -10,6 +10,7 @@ interface Props {
   data: DayData;
   answer: string | null; // the latest answer from a run of this part
   onDay: (data: DayData) => void;
+  submitRef?: MutableRefObject<(() => void) | null>; // lets the Ctrl+Enter shortcut submit
 }
 
 function syncText(r: SubmitResponse): string {
@@ -17,7 +18,7 @@ function syncText(r: SubmitResponse): string {
   return r.sync.pushed ? " · ☁ synced to GitHub" : ` · ${r.sync.message}`;
 }
 
-export default function SubmitBox({ day, part, data, answer, onDay }: Props) {
+export default function SubmitBox({ day, part, data, answer, onDay, submitRef }: Props) {
   const [draft, setDraft] = useState(answer ?? "");
   const [busy, setBusy] = useState(false);
   const [verdict, setVerdict] = useState<{ ok: boolean; text: string } | null>(null);
@@ -51,6 +52,8 @@ export default function SubmitBox({ day, part, data, answer, onDay }: Props) {
     }
   };
 
+  if (submitRef) submitRef.current = solved ? null : submit;
+
   return (
     <div className="submit-box">
       {solved ? (
@@ -68,7 +71,7 @@ export default function SubmitBox({ day, part, data, answer, onDay }: Props) {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submit()}
           />
-          <button className="submit" onClick={submit} disabled={busy || !draft.trim()}>
+          <button className="submit" onClick={submit} disabled={busy || !draft.trim()} title="Ctrl+Enter">
             {busy ? "Sending…" : "★ Submit"}
           </button>
         </>

@@ -3,6 +3,7 @@ import { parseHash, type Route } from "./route";
 import Calendar from "./components/Calendar";
 import Snow from "./components/Snow";
 import Lights from "./components/Lights";
+import DayView from "./components/DayView";
 
 function useRoute(): Route {
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
@@ -21,7 +22,7 @@ export default function App() {
       <Snow />
       <Lights />
       {route.page === "calendar" && <Calendar />}
-      {route.page === "day" && <p className="center">Day {route.day}</p>}
+      {route.page === "day" && <DayView key={route.day} day={route.day} part={route.part} />}
     </>
   );
 }

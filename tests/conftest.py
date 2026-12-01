@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from elf.adapters.fake import FakeSource
 from elf.config import Config
 from elf.server import Services, create_app
 
@@ -20,8 +21,13 @@ def config(tmp_path: Path) -> Config:
 
 
 @pytest.fixture
-def services(config: Config) -> Services:
-    return Services(config=config, clock=lambda: NOW)
+def source() -> FakeSource:
+    return FakeSource()
+
+
+@pytest.fixture
+def services(config: Config, source: FakeSource) -> Services:
+    return Services(config=config, source=source, clock=lambda: NOW)
 
 
 @pytest.fixture

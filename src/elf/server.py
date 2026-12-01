@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-
 from pydantic import BaseModel, Field
 
 from .adapters.puzzle import Locked, PolicySource, PuzzlePage, PuzzleSource, SourceError
+from .adapters.runner import PythonRunner, Runner
 from .calendar import is_unlocked, latest_open_day, now_utc, unlock_time
 from .config import Config
 from .security import LocalOnlyMiddleware, local_hosts
@@ -32,6 +35,7 @@ class Services:
     config: Config
     source: PuzzleSource
     clock: Callable[[], datetime] = field(default=now_utc)
+    runner: Runner | None = None  # None: PythonRunner from the config
 
 
 def page_json(day: int, page: PuzzlePage, year: int) -> dict:
@@ -50,6 +54,7 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
     source = PolicySource(services.source, cfg.year, cfg.days, lambda: services.clock())
     workspace = Workspace(cfg.workspace, cfg.year)
     workspace.prepare()
+    runner = services.runner or PythonRunner(cfg.python, cfg.timeout)
     app = FastAPI(title="elf")
     # ELF_DEV_ORIGIN permits the Vite dev server (for example localhost:5173).
     extra = [os.environ["ELF_DEV_ORIGIN"]] if os.environ.get("ELF_DEV_ORIGIN") else []
@@ -111,6 +116,53 @@ def create_app(services: Services, static_dir: Path = STATIC_DIR) -> FastAPI:
         check_open(day)
         workspace.write_solution(day, body.code)
         return {"ok": True}
+
+    async def execute(ws: WebSocket, msg: dict) -> None:
+        """Run one request from the page and stream the events back."""
+
+        async def emit(stream: str, text: str) -> None:
+            await ws.send_json({"type": "output", "stream": stream, "data": text})
+
+        try:
+            day, part = int(msg["day"]), int(msg["part"])
+            if part not in (1, 2):
+                raise SourceError("part must be 1 or 2")
+            check_open(day)
+            workspace.read_solution(day)  # makes the file from the template if necessary
+            data = await run_in_threadpool(source.input, day)
+            await ws.send_json({"type": "start", "label": f"part {part} on input.txt"})
+            result = await runner.run(workspace.solution_path(day), part, data, emit)
+            await ws.send_json({"type": "result", **result.to_json()})
+            await ws.send_json({"type": "done", "stopped": False})
+        except SourceError as err:
+            await ws.send_json({"type": "error", "detail": str(err)})
+            await ws.send_json({"type": "done", "stopped": False})
+        except asyncio.CancelledError:
+            with contextlib.suppress(Exception):
+                await ws.send_json({"type": "done", "stopped": True})
+            raise
+
+    @app.websocket("/api/run")
+    async def run_socket(ws: WebSocket) -> None:
+        await ws.accept()
+        task: asyncio.Task | None = None
+        try:
+            while True:
+                msg = await ws.receive_json()
+                if msg.get("action") == "run":
+                    if task and not task.done():
+                        await ws.send_json({"type": "error", "detail": "a run is already in progress"})
+                        continue
+                    task = asyncio.create_task(execute(ws, msg))
+                elif msg.get("action") == "stop" and task:
+                    task.cancel()
+        except WebSocketDisconnect:
+            pass
+        finally:
+            if task and not task.done():
+                task.cancel()
+                with contextlib.suppress(BaseException):
+                    await task
 
     if (static_dir / "index.html").is_file():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")

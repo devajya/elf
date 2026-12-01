@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import sys
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 
 @pytest.fixture
 def config(tmp_path: Path) -> Config:
-    return Config(year=2026, days=12, workspace=tmp_path / "ws", port=PORT, timeout=5.0)
+    return Config(year=2026, days=12, workspace=tmp_path / "ws", port=PORT, timeout=5.0, python=sys.executable)
 
 
 @pytest.fixture

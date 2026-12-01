@@ -3,6 +3,8 @@ import type { DayData } from "../api";
 import { dayHash } from "../route";
 import { useSolution, type SaveStatus } from "../useSolution";
 import InputView from "./InputView";
+import OutputLog, { ResultLine } from "./OutputPanel";
+import { useRun } from "../useRun";
 
 // Monaco is large. Load it only on the day page.
 const CodeEditor = lazy(() => import("./CodeEditor"));
@@ -26,6 +28,13 @@ interface Props {
 export default function WorkPane({ day, part, data }: Props) {
   const [tab, setTab] = useState<Tab>("code");
   const solution = useSolution(day);
+  const run = useRun();
+
+  const startRun = async () => {
+    if (run.running) return;
+    await solution.flush();
+    run.start(day, part, "input");
+  };
   const part2Open = data.articles.length > 1;
 
   return (
@@ -57,13 +66,29 @@ export default function WorkPane({ day, part, data }: Props) {
         <div className="tab-panel" hidden={tab !== "code"} title={solution.path}>
           {solution.initial !== null && (
             <Suspense fallback={<p className="pad muted">Loading the editor…</p>}>
-              <CodeEditor value={solution.initial} onChange={solution.change} onSave={solution.flush} />
+              <CodeEditor value={solution.initial} onChange={solution.change} onSave={solution.flush} onRun={startRun} />
             </Suspense>
           )}
         </div>
         <div className="tab-panel" hidden={tab !== "input"}>
           {tab === "input" && <InputView day={day} />}
         </div>
+      </div>
+      <div className="output-panel">
+        <div className="output-bar">
+          {run.running ? (
+            <button className="stop" onClick={run.stop}>
+              ■ Stop
+            </button>
+          ) : (
+            <button className="run" onClick={startRun} title="Ctrl+Enter">
+              ▶ Run part {part}
+            </button>
+          )}
+          {run.running && <span className="spinner" aria-label="running" />}
+          {run.result && <ResultLine result={run.result} />}
+        </div>
+        <OutputLog chunks={run.chunks} truncated={!!run.result?.truncated} />
       </div>
     </section>
   );

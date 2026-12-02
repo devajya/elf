@@ -1,6 +1,6 @@
 # elf 🎄
 
-elf is a local, Christmas-themed workspace for [Advent of Code](https://adventofcode.com) (AoC).
+Slop cannon, but a festive interface for [Advent of Code](https://adventofcode.com) (AoC).
 
 Type `elf` in a terminal. A local server starts and opens a page in your default browser. On that page you can:
 
@@ -10,7 +10,7 @@ Type `elf` in a terminal. A local server starts and opens a page in your default
 - Submit the answer. When it is correct, elf commits the solution and pushes it to GitHub.
 - Solve part 2 on the same page. It opens automatically after a correct part 1.
 
-All code runs on your machine. The plan and the architecture are in [`slices.md`](slices.md).
+All code runs on your machine.
 
 ## Install
 
@@ -105,4 +105,12 @@ For front end work, start the backend with `ELF_DEV_ORIGIN=localhost:5173 uv run
 
 `ELF_DEMO=1` uses an offline demo puzzle instead of AoC. The browser tests use it.
 
-The look of the code area is in [`web/src/editor/theme.ts`](web/src/editor/theme.ts).
+## Credits
+
+- [Advent of Code](https://adventofcode.com) by Eric Wastl: the puzzles.
+- [advent-of-code-data (aocd)](https://github.com/wimglenn/advent-of-code-data) and [aocd-example-parser](https://github.com/wimglenn/aocd-example-parser) by wimglenn: all requests to AoC, and the example data.
+- [FastAPI](https://github.com/fastapi/fastapi), [Uvicorn](https://github.com/encode/uvicorn) and [Typer](https://github.com/fastapi/typer): the server and the CLI.
+- [tomli-w](https://github.com/hukkin/tomli-w): writes the test case files.
+- [Monaco Editor](https://github.com/microsoft/monaco-editor): the code editor.
+- [React](https://github.com/facebook/react), [Vite](https://github.com/vitejs/vite) and [DOMPurify](https://github.com/cure53/DOMPurify): the front end and the safe puzzle HTML.
+- [uv](https://github.com/astral-sh/uv), [pytest](https://github.com/pytest-dev/pytest), [Vitest](https://github.com/vitest-dev/vitest) and [Playwright](https://github.com/microsoft/playwright): the tooling and the tests.

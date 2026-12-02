@@ -152,6 +152,7 @@ test("long output stays inside the panel and the log follows the end", async ({ 
   await expect(page.getByTestId("run-result")).toContainText("ZeroDivisionError");
   const panel = (await page.locator(".output-panel").boundingBox())!;
   expect(panel.y + panel.height).toBeLessThanOrEqual(721);
-  await expect(page.getByRole("button", { name: "★ Submit" })).toBeInViewport();
+  // The submit area (a form, or the "solved" note) stays visible beside a long error.
+  await expect(page.locator(".submit-box")).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId("output-log").getByText("ZeroDivisionError: division by zero")).toBeInViewport();
 });

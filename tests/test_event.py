@@ -43,16 +43,18 @@ def test_no_check_before_the_first_unlock(path):
     assert probe.calls == []
 
 
-def test_each_day_is_checked_one_time(path):
+def test_one_request_opens_all_unlocked_days(path):
     probe, clock = Probe(), Clock(datetime(2026, 12, 3, 12, tzinfo=UTC))
     ev = make(path, probe, clock)
     assert ev.known() == 3 and ev.next_day() == 4
     assert ev.is_open(3) and not ev.is_open(4)
     ev.known()
     make(path, probe, clock).known()  # a restart reads the state file
-    assert probe.calls == [1, 2, 3]
+    assert probe.calls == [3]
     clock.now = unlock_time(2026, 4) + timedelta(seconds=5)
-    assert ev.known() == 4 and probe.calls == [1, 2, 3, 4]
+    assert ev.known() == 4 and probe.calls == [3, 4]
+    clock.now = unlock_time(2026, 9) + timedelta(hours=5)  # 5 days away
+    assert ev.known() == 9 and probe.calls == [3, 4, 9]
 
 
 def test_a_missing_day_stops_the_checks_forever(path):
@@ -61,7 +63,21 @@ def test_a_missing_day_stops_the_checks_forever(path):
     assert ev.known() == 12 and ev.next_day() is None and ev.state().stopped
     clock.now = unlock_time(2026, 20)
     ev.known()
-    assert probe.calls == list(range(1, 14))
+    assert probe.calls == [13, 6, 9, 11, 12]  # binary search below the missing day
+
+
+def test_ctrl_c_keeps_the_days_found_before_it(path):
+    def posted(day):
+        if day == 11:
+            raise KeyboardInterrupt
+        return day <= 12
+
+    clock = Clock(unlock_time(2026, 13) + timedelta(hours=2))
+    with pytest.raises(KeyboardInterrupt):
+        make(path, Probe(posted), clock).known()
+    probe = Probe()
+    assert make(path, probe, clock).known() == 12
+    assert probe.calls == [13, 11, 12]  # days 1 to 9 are not checked again
 
 
 def test_not_posted_in_the_first_hour_is_tried_again(path):
@@ -76,6 +92,13 @@ def test_not_posted_in_the_first_hour_is_tried_again(path):
     clock.wall += 61
     posted["ok"] = True
     assert ev.known() == 1
+
+
+def test_not_posted_in_the_first_hour_still_opens_the_days_before_it(path):
+    probe = Probe(lambda day: day <= 2)
+    clock = Clock(unlock_time(2026, 3) + timedelta(seconds=1))
+    ev = make(path, probe, clock)
+    assert ev.known() == 2 and not ev.state().stopped and ev.next_day() == 3
 
 
 def test_network_error_is_tried_again_later(path):
